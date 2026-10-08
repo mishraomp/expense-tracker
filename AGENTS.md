@@ -7,7 +7,7 @@ This document provides guidelines for AI agents working on the Expense Tracker p
 ## Project Overview
 
 Full-stack personal finance application with:
-- **Backend**: NestJS 11 + Prisma ORM + PostgreSQL
+- **Backend**: NestJS 12 + Prisma ORM + PostgreSQL
 - **Frontend**: React 19 + TypeScript + TanStack (Query/Router/Table) + Bootstrap 5 + Sass
 - **Auth**: Keycloak-based JWT authentication
 - **Testing**: Vitest for both frontend and backend
@@ -21,25 +21,25 @@ Full-stack personal finance application with:
 ### Backend (`backend/`)
 | Technology | Version | Purpose |
 |------------|---------|---------|
-| NestJS | 11.x | Modular API framework |
+| NestJS | 12.x | Modular API framework |
 | Prisma | 7.x | ORM and database client |
 | PostgreSQL | - | Primary database |
-| Vitest | 4.x | Unit and contract tests |
-| class-validator | 0.14.x | DTO validation |
+| Vitest | 5.x | Unit and contract tests |
+| class-validator | 0.15.x | DTO validation |
 | class-transformer | 0.5.x | DTO transformation |
 
 ### Frontend (`frontend/`)
 | Technology | Version | Purpose |
 |------------|---------|---------|
 | React | 19.x | UI framework |
-| TypeScript | 5.9.x | Type safety |
+| TypeScript | 6.0.x | Type safety |
 | TanStack Query | 5.x | Data fetching and caching |
 | TanStack Router | 1.x | Type-safe routing |
-| TanStack Table | 8.x | Data tables |
+| TanStack Table | 9.x | Data tables |
 | Bootstrap | 5.3.x | Styling framework |
 | Sass | - | CSS preprocessing |
 | D3 | 3.x | Data visualization |
-| Vitest | 4.x | Unit tests |
+| Vitest | 5.x | Unit tests |
 
 ### Infrastructure
 | Technology | Purpose |

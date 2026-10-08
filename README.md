@@ -138,14 +138,16 @@ Use the provided PowerShell helper for a simple developer start/stop:
 
 ---
 ## 10. Disaster Recovery
-The `pg-backup` service backs up the **entire Postgres cluster** (`expense_tracker`, `keycloak`, and `metabase` — one `pg_dumpall`, not just the app database) to Google Drive via `rclone`, on a daily cron schedule with 7-day rotation, and can restore from any specific prior backup.
+The `pg-backup` service backs up the **entire Postgres cluster** (`expense_tracker`, `keycloak`, and `metabase` — one `pg_dumpall`, not just the app database) to Google Drive via `rclone`, and can restore from any specific prior backup.
+
+`pg-backup` is a **job container**: it has no `restart` policy and isn't part of the app's normal running set — its image `ENTRYPOINT` is `/scripts/backup.sh` directly, so every run does one thing and exits. Run it with no args and it backs up; run it with `--restore --date=...` and it restores. There's no in-container scheduler (no cron) — see "Running backups" below for how to get recurring backups.
 
 ### One-time setup
-1. Build the backup image once (and again after any change to `docker/postgres/backup/Dockerfile`, `backup.sh`, or `backup.cron`):
+1. Build the backup image once (and again after any change to `docker/postgres/backup/Dockerfile` or `backup.sh`):
    ```powershell
    docker build -f docker/postgres/backup/Dockerfile -t expense-tracker-pg-backup:latest docker/postgres/backup
    ```
-2. Configure Google Drive access — create `docker/postgres/backup/rclone.conf` **before** ever running `docker compose up -d pg-backup` (Docker/Podman otherwise creates an empty directory at that path instead of erroring). If you already have a working rclone remote from another project, just copy that file here — no need to repeat the browser OAuth flow. Otherwise, configure one fresh:
+2. Configure Google Drive access — create `docker/postgres/backup/rclone.conf` **before** ever running `docker compose run --rm pg-backup` (Docker/Podman otherwise creates an empty directory at that path instead of erroring). If you already have a working rclone remote from another project, just copy that file here — no need to repeat the browser OAuth flow. Otherwise, configure one fresh:
    ```powershell
    rclone config --config docker\postgres\backup\rclone.conf config
    ```
@@ -153,20 +155,16 @@ The `pg-backup` service backs up the **entire Postgres cluster** (`expense_track
 
 ### Running backups
 ```powershell
-./manage-services.ps1 start   # starts pg-backup with everything else; cron fires daily at 10:00 container time
+docker compose run --rm pg-backup
 ```
-Ad-hoc backup, without waiting for the schedule:
-```powershell
-docker compose run --rm pg-backup /scripts/backup.sh
-```
-Cadence tracks how often the container is actually running, not a guaranteed wall-clock schedule — same caveat as any dev-machine cron job.
+That's it — no flags needed for a plain backup. `./manage-services.ps1 start` no longer touches `pg-backup`; trigger backups explicitly with the command above, or point a host-level scheduler (Windows Task Scheduler, systemd timer, etc.) at it for recurring backups.
 
 ### Listing and restoring
 ```powershell
-docker compose run --rm pg-backup sh -c 'rclone lsf "$RCLONE_REMOTE:$RCLONE_BACKUP_FOLDER"'
-docker compose run --rm pg-backup /scripts/backup.sh --restore --date=YYYY-MM-DD --yes
+docker compose run --rm --entrypoint sh pg-backup -c 'rclone lsf "$RCLONE_REMOTE:$RCLONE_BACKUP_FOLDER"'
+docker compose run --rm pg-backup --restore --date=YYYY-MM-DD --yes
 ```
-Restore pulls the file from Google Drive automatically if it isn't already present in `./backups`, and **replaces all three databases**. Omitting `--yes` prints a warning describing exactly what would be overwritten and exits without touching anything.
+The restore target is the `--date=` flag. Restore pulls the file from Google Drive automatically if it isn't already present in `./backups`, and **replaces all three databases**. Omitting `--yes` prints a warning describing exactly what would be overwritten and exits without touching anything. Listing needs `--entrypoint sh` since the image's entrypoint is now fixed to `backup.sh`.
 
 ### What this deliberately does not cover
 `ENCRYPTION_KEY` (decrypts stored Google Drive OAuth refresh tokens in the `user_drive_auth` table) is excluded from the automated backup on purpose — bundling a master key next to the data it decrypts is a needless blast-radius risk. Record it separately (e.g. a password manager). If it's ever missing or different after a restore, affected users simply need to reconnect their Google Drive — not a data-loss event, since their actual attachments remain safely in their own Drive regardless.

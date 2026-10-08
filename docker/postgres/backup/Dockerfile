@@ -1,14 +1,15 @@
 FROM postgres:18
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends rclone cron ca-certificates \
+  && apt-get install -y --no-install-recommends rclone ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
 COPY backup.sh /scripts/backup.sh
-COPY backup.cron /scripts/backup.cron
-COPY entrypoint.sh /entrypoint.sh
 
-RUN chmod +x /scripts/backup.sh /entrypoint.sh \
-  && crontab /scripts/backup.cron
+RUN chmod +x /scripts/backup.sh
 
-CMD ["/entrypoint.sh"]
+# Job container: no args = backup, `--restore --date=YYYY-MM-DD --yes` = restore.
+# Set as ENTRYPOINT (not CMD) so leading-dash restore flags reach backup.sh directly
+# instead of being caught by the inherited postgres docker-entrypoint.sh, which treats
+# any first arg starting with "-" as a flag for the postgres server itself.
+ENTRYPOINT ["/scripts/backup.sh"]

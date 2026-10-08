@@ -206,7 +206,8 @@ function KillNodeFallback($search) {
 }
 
 if ($Action -eq 'stop') {
-  # STOP order should be: keycloak -> pg-backup-cron -> postgres -> stop node processes
+  # STOP order should be: keycloak -> postgres -> stop node processes
+  # (pg-backup is a job container, not a running service - nothing to stop)
   StopService keycloak
   StopService postgres
 
@@ -253,8 +254,9 @@ if ($Action -eq 'stop') {
   }
   
   StartServiceIfNotRunning keycloak
-  
-  StartServiceIfNotRunning pg-backup
+
+  # pg-backup is a job container (not a running service) - trigger it explicitly with
+  # `docker compose run --rm pg-backup` when you actually want a backup, see README § 10.
 
   # Build frontend first
   $frontendPath = Join-Path $root 'frontend'

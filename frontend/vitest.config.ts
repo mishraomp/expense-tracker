@@ -29,5 +29,5 @@ export default defineConfig({
       thresholds: { statements: 80, branches: 50, functions: 80, lines: 80 },
     },
   },
-  resolve: { alias: { '@': path.resolve(__dirname, './src') } },
+  resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
 });

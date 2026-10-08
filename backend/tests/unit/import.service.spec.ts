@@ -45,15 +45,15 @@ describe('ImportService', () => {
   });
 
   it('parseExcel reads rows', async () => {
-    const XLSX = require('xlsx');
-    const ws = XLSX.utils.json_to_sheet([
-      { Date: '2025-01-01', Amount: '10', Category: 'Utilities' },
-    ]);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
-    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    const writeExcelFile = require('write-excel-file/node').default;
+    const buf = await writeExcelFile([
+      [{ value: 'Date' }, { value: 'Amount' }, { value: 'Category' }],
+      [{ value: '2025-01-01' }, { value: 10 }, { value: 'Utilities' }],
+    ]).toBuffer();
     const rows = await svc.parseExcel(buf);
     expect(rows[0].date).toBe('2025-01-01');
+    expect(rows[0].amount).toBe('10');
+    expect(rows[0].category).toBe('Utilities');
   });
 
   it('validateRow fails invalid amount and date', async () => {

@@ -33,7 +33,7 @@ export class ImportController {
   constructor(private readonly importService: ImportService) {}
 
   /**
-   * Accepts one .csv/.xlsx/.xls file, max 10MB. Expects columns date, amount, category,
+   * Accepts one .csv/.xlsx file, max 10MB. Expects columns date, amount, category,
    * description (case-insensitive header matching). category must case-insensitively match
    * an existing predefined or user-owned category name, or that row fails. Returns 202
    * immediately with status='processing' — validation and insert happen asynchronously; poll
@@ -43,7 +43,7 @@ export class ImportController {
   @ApiOperation({
     summary: 'Start a CSV or Excel import',
     description:
-      'Accepts one .csv/.xlsx/.xls file, max 10MB. Expects columns date, amount, category, ' +
+      'Accepts one .csv/.xlsx file, max 10MB. Expects columns date, amount, category, ' +
       'description (case-insensitive header matching). category must case-insensitively match ' +
       'an existing predefined or user-owned category name, or that row fails. Returns 202 ' +
       "immediately with status='processing' — validation and insert happen asynchronously; " +
@@ -74,7 +74,7 @@ export class ImportController {
         fileSize: 10 * 1024 * 1024, // 10MB
       },
       fileFilter: (req, file, cb) => {
-        const allowedExtensions = ['.csv', '.xlsx', '.xls'];
+        const allowedExtensions = ['.csv', '.xlsx'];
         const ext = extname(file.originalname).toLowerCase();
         if (allowedExtensions.includes(ext)) {
           cb(null, true);

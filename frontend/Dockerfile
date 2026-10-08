@@ -3,6 +3,8 @@ FROM node:24-slim AS static
 
 # Copy, build static files; see .dockerignore for exclusions
 WORKDIR /app
+ARG VITE_API_URL
+ENV VITE_API_URL=$VITE_API_URL
 COPY . ./
 RUN npm run deploy
 
@@ -18,7 +20,7 @@ RUN setcap -r /usr/bin/caddy
 # Deploy: use Alpine (not caddy:2.10.2-alpine) because we use our own custom Caddy
 # binary from the caddy stage—we never use the Caddy image's binary. Plain Alpine
 # keeps dependencies explicit and avoids coupling to the Caddy image's layout.
-FROM alpine:3.24.1
+FROM alpine:3.24.2
 RUN apk add --no-cache ca-certificates
 
 # Copy custom Caddy binary (capabilities already stripped in caddy stage; satisfies KSV022)

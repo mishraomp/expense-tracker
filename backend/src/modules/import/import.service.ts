@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import csvParser from 'csv-parser';
-import * as XLSX from 'xlsx';
+import { readSheet } from 'read-excel-file/node';
 import { Readable } from 'stream';
 import { ErrorDetail } from './dto/import-session-response.dto';
 import AdmZip from 'adm-zip';
@@ -62,19 +62,25 @@ export class ImportService {
   }
 
   async parseExcel(buffer: Buffer): Promise<ParsedRow[]> {
-    const workbook = XLSX.read(buffer, { type: 'buffer' });
-    const sheetName = workbook.SheetNames[0];
-    const sheet = workbook.Sheets[sheetName];
+    // First sheet, first row is the header; columns are matched case-insensitively.
+    const [header, ...body] = await readSheet(buffer);
+    if (!header) return [];
 
-    // Convert to JSON with header row
-    const data = XLSX.utils.sheet_to_json(sheet, { raw: false });
+    const columns = header.map((cell) => this.cellToString(cell).toLowerCase());
+    const cellOf = (row: unknown[], name: string) => this.cellToString(row[columns.indexOf(name)]);
 
-    return data.map((row: any) => ({
-      date: row.Date || row.date || '',
-      amount: row.Amount || row.amount || '',
-      category: row.Category || row.category || '',
-      description: row.Description || row.description || '',
+    return body.map((row) => ({
+      date: cellOf(row, 'date'),
+      amount: cellOf(row, 'amount'),
+      category: cellOf(row, 'category'),
+      description: cellOf(row, 'description'),
     }));
+  }
+
+  private cellToString(cell: unknown): string {
+    if (cell instanceof Date) return cell.toISOString().slice(0, 10);
+    if (cell === null || cell === undefined) return '';
+    return String(cell).trim();
   }
 
   async validateRow(row: ParsedRow, userId: string): Promise<ValidationResult> {

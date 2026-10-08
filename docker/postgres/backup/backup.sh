@@ -16,8 +16,8 @@ DATE=$(date +%F)
 
 usage() {
   echo "Postgres backup/restore utility (whole-cluster: expense_tracker + keycloak + metabase)"
-  echo "Usage (backup):   docker compose run --rm pg-backup /scripts/backup.sh"
-  echo "Usage (restore):  docker compose run --rm pg-backup /scripts/backup.sh --restore --date=YYYY-MM-DD --yes"
+  echo "Usage (backup):   docker compose run --rm pg-backup"
+  echo "Usage (restore):  docker compose run --rm pg-backup --restore --date=YYYY-MM-DD --yes"
   echo "  Restore pulls the backup from Google Drive automatically if it isn't present locally."
   exit 1
 }

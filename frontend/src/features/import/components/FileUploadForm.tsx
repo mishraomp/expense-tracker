@@ -25,13 +25,13 @@ export function FileUploadForm({ onFileSelect, isUploading }: FileUploadFormProp
       'application/vnd.ms-excel',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     ];
-    const validExtensions = ['.csv', '.xlsx', '.xls'];
+    const validExtensions = ['.csv', '.xlsx'];
 
     const hasValidType = validTypes.includes(file.type);
     const hasValidExtension = validExtensions.some((ext) => file.name.toLowerCase().endsWith(ext));
 
     if (!hasValidType && !hasValidExtension) {
-      alert('Please upload a CSV or Excel file (.csv, .xlsx, .xls)');
+      alert('Please upload a CSV or Excel file (.csv, .xlsx)');
       return false;
     }
 
@@ -87,7 +87,7 @@ export function FileUploadForm({ onFileSelect, isUploading }: FileUploadFormProp
         <input
           type="file"
           id="file-upload"
-          accept=".csv,.xlsx,.xls"
+          accept=".csv,.xlsx"
           onChange={handleFileChange}
           disabled={isUploading}
           className="hidden"
@@ -99,7 +99,7 @@ export function FileUploadForm({ onFileSelect, isUploading }: FileUploadFormProp
               {selectedFileName || 'Drop your file here or click to browse'}
             </div>
             <div className="text-sm text-gray-500">
-              Supports CSV and Excel files (.csv, .xlsx, .xls)
+              Supports CSV and Excel files (.csv, .xlsx)
             </div>
             <div className="text-sm text-gray-400">Maximum file size: 10MB</div>
           </div>

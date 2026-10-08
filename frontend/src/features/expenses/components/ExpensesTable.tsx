@@ -1,9 +1,9 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import {
-  useReactTable,
-  getCoreRowModel,
-  getPaginationRowModel,
-  flexRender,
+  useTable,
+  tableFeatures,
+  rowSortingFeature,
+  rowPaginationFeature,
   createColumnHelper,
   type SortingState,
   type PaginationState,
@@ -24,7 +24,8 @@ interface ExpensesTableProps {
   onFilterChange?: (filters: Omit<ExpenseListQuery, 'page' | 'pageSize'>) => void;
 }
 
-const columnHelper = createColumnHelper<Expense>();
+const features = tableFeatures({ rowSortingFeature, rowPaginationFeature });
+const columnHelper = createColumnHelper<typeof features, Expense>();
 
 export default function ExpensesTable({
   filters = {},
@@ -286,184 +287,187 @@ export default function ExpensesTable({
     (filters.tagIds && filters.tagIds.length > 0);
 
   const columns = useMemo(
-    () => [
-      columnHelper.accessor('date', {
-        header: 'Date',
-        cell: (info) => {
-          const dateValue = info.getValue();
-          return <span className="text-nowrap">{toYYYYMMDD(dateValue as string | Date)}</span>;
-        },
-      }),
-      columnHelper.accessor('amount', {
-        header: 'Amount',
-        cell: (info) => (
-          <span className="text-danger text-nowrap">${info.getValue().toFixed(2)}</span>
-        ),
-      }),
-      columnHelper.accessor((row) => row.category?.name, {
-        id: 'category',
-        header: 'Category',
-        cell: ({ row }) => {
-          const category = row.original.category;
-          const categoryName = category?.name || 'N/A';
-          const colorCode = category?.colorCode;
-          const bgColor = colorCode || '#6c757d'; // default gray
-          const rawIcon = (category?.icon || '').trim();
+    () =>
+      columnHelper.columns([
+        columnHelper.accessor('date', {
+          header: 'Date',
+          cell: (info) => {
+            const dateValue = info.getValue();
+            return <span className="text-nowrap">{toYYYYMMDD(dateValue as string | Date)}</span>;
+          },
+        }),
+        columnHelper.accessor('amount', {
+          header: 'Amount',
+          cell: (info) => (
+            <span className="text-danger text-nowrap">${info.getValue().toFixed(2)}</span>
+          ),
+        }),
+        columnHelper.accessor((row) => row.category?.name, {
+          id: 'category',
+          header: 'Category',
+          cell: ({ row }) => {
+            const category = row.original.category;
+            const categoryName = category?.name || 'N/A';
+            const colorCode = category?.colorCode;
+            const bgColor = colorCode || '#6c757d'; // default gray
+            const rawIcon = (category?.icon || '').trim();
 
-          const renderIcon = () => {
-            if (!rawIcon) return null;
-            // URL image
-            if (/^https?:\/\//.test(rawIcon)) {
-              return <img src={rawIcon} alt="icon" className="icon-sm" />;
-            }
-            // Bootstrap Icons class name e.g. 'bi-bank'
-            if (/^bi-[a-z0-9-]+$/i.test(rawIcon)) {
-              return <i className={`bi ${rawIcon}`} aria-hidden="true" />;
-            }
-            // Use DOM decoding for any HTML entity
-            if (rawIcon.startsWith('&')) {
-              const textarea = document.createElement('textarea');
-              textarea.innerHTML = rawIcon.endsWith(';') ? rawIcon : rawIcon + ';';
-              const decoded = textarea.value;
-              // If it looks like private use (Fxxx), apply bootstrap-icons font
-              const codePoint = decoded.codePointAt(0) || 0;
-              const isPrivateUse = codePoint >= 0xe000 && codePoint <= 0xf8ff;
-              return (
-                <span
-                  className="d-inline-block lh-1"
-                  style={isPrivateUse ? { fontFamily: 'bootstrap-icons' } : undefined}
-                >
-                  {decoded}
-                </span>
-              );
-            }
-            // Otherwise assume already a visible character / emoji / short text
-            return rawIcon;
-          };
+            const renderIcon = () => {
+              if (!rawIcon) return null;
+              // URL image
+              if (/^https?:\/\//.test(rawIcon)) {
+                return <img src={rawIcon} alt="icon" className="icon-sm" />;
+              }
+              // Bootstrap Icons class name e.g. 'bi-bank'
+              if (/^bi-[a-z0-9-]+$/i.test(rawIcon)) {
+                return <i className={`bi ${rawIcon}`} aria-hidden="true" />;
+              }
+              // Use DOM decoding for any HTML entity
+              if (rawIcon.startsWith('&')) {
+                const textarea = document.createElement('textarea');
+                textarea.innerHTML = rawIcon.endsWith(';') ? rawIcon : rawIcon + ';';
+                const decoded = textarea.value;
+                // If it looks like private use (Fxxx), apply bootstrap-icons font
+                const codePoint = decoded.codePointAt(0) || 0;
+                const isPrivateUse = codePoint >= 0xe000 && codePoint <= 0xf8ff;
+                return (
+                  <span
+                    className="d-inline-block lh-1"
+                    style={isPrivateUse ? { fontFamily: 'bootstrap-icons' } : undefined}
+                  >
+                    {decoded}
+                  </span>
+                );
+              }
+              // Otherwise assume already a visible character / emoji / short text
+              return rawIcon;
+            };
 
-          if (!category) {
-            return <span className="badge bg-secondary">{categoryName}</span>;
-          }
-          const active = filters.categoryId === category.id;
-          return (
+            if (!category) {
+              return <span className="badge bg-secondary">{categoryName}</span>;
+            }
+            const active = filters.categoryId === category.id;
+            return (
+              <button
+                type="button"
+                onClick={(e) => handleCategoryFilter(category.id, e)}
+                className={`badge text-white d-inline-flex align-items-center gap-1 category-badge text-truncate ${active ? 'shadow-sm category-badge--active' : ''}`}
+                style={{ backgroundColor: bgColor }}
+                title={active ? 'Clear category filter' : `Filter by ${categoryName}`}
+              >
+                {rawIcon && <span className="me-1 category-badge-icon">{renderIcon()}</span>}
+                <span className="text-truncate">{categoryName}</span>
+                {active && <i className="bi bi-x ms-1" aria-label="Clear" />}
+              </button>
+            );
+          },
+        }),
+        columnHelper.accessor((row) => row.subcategory?.name, {
+          id: 'subcategory',
+          header: 'Subcategory',
+          cell: ({ row }) => {
+            const subcategory = row.original.subcategory;
+            const subcategoryName = subcategory?.name || '-';
+            if (!subcategory) return subcategoryName;
+            const colorCode = row.original.category?.colorCode;
+            const bgColor = colorCode || '#6c757d';
+            const active = filters.subcategoryId === subcategory.id;
+            return (
+              <button
+                type="button"
+                onClick={(e) =>
+                  handleSubcategoryFilter(subcategory.id, row.original.category?.id, e)
+                }
+                className={`badge text-white category-badge badge-subcategory text-truncate ${active ? 'shadow-sm category-badge--active' : ''}`}
+                style={{ backgroundColor: bgColor }}
+                title={active ? 'Clear subcategory filter' : `Filter by ${subcategoryName}`}
+              >
+                <span className="text-truncate">{subcategoryName}</span>
+                {active && <i className="bi bi-x ms-1" aria-label="Clear" />}
+              </button>
+            );
+          },
+        }),
+        columnHelper.accessor('description', {
+          header: 'Description',
+          cell: (info) => {
+            const desc = info.getValue() || '-';
+            return (
+              <span className="d-inline-block text-truncate mw-12" title={desc}>
+                {desc}
+              </span>
+            );
+          },
+        }),
+        columnHelper.accessor('attachmentCount', {
+          header: 'Att',
+          cell: (info) => {
+            const count = info.getValue() as number | undefined;
+            return (
+              <span className="badge bg-light text-dark" title="Active attachments">
+                <i className="bi bi-paperclip me-1" aria-hidden="true"></i>
+                {count || 0}
+              </span>
+            );
+          },
+        }),
+        columnHelper.accessor((row) => row.itemCount ?? row.items?.length ?? 0, {
+          id: 'itemCount',
+          header: 'Items',
+          cell: ({ row }) => {
+            // Use itemCount from API or fall back to items array length
+            const count = row.original.itemCount ?? row.original.items?.length ?? 0;
+            if (count === 0) {
+              return <span className="text-muted">-</span>;
+            }
+            return (
+              <span className="badge bg-info text-dark" title={`${count} line item(s)`}>
+                <i className="bi bi-list-ul me-1" aria-hidden="true"></i>
+                {count}
+              </span>
+            );
+          },
+        }),
+        columnHelper.accessor((row) => row.tags || [], {
+          id: 'tags',
+          header: 'Tags',
+          cell: ({ row }) => {
+            const tags = row.original.tags || [];
+            if (tags.length === 0) {
+              return <span className="text-muted">-</span>;
+            }
+            return (
+              <div className="tag-list">
+                {tags.map((tag) => (
+                  <TagBadge
+                    key={tag.id}
+                    tag={tag}
+                    size="sm"
+                    onClick={() => handleTagFilter(tag.id)}
+                  />
+                ))}
+              </div>
+            );
+          },
+        }),
+        columnHelper.display({
+          id: 'actions',
+          header: 'Actions',
+          cell: ({ row }) => (
             <button
-              type="button"
-              onClick={(e) => handleCategoryFilter(category.id, e)}
-              className={`badge text-white d-inline-flex align-items-center gap-1 category-badge text-truncate ${active ? 'shadow-sm category-badge--active' : ''}`}
-              style={{ backgroundColor: bgColor }}
-              title={active ? 'Clear category filter' : `Filter by ${categoryName}`}
+              className="btn btn-sm btn-outline-danger"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleDeleteClick(row.original);
+              }}
+              aria-label={`Delete expense from ${row.original.date}`}
+              title="Delete expense"
             >
-              {rawIcon && <span className="me-1 category-badge-icon">{renderIcon()}</span>}
-              <span className="text-truncate">{categoryName}</span>
-              {active && <i className="bi bi-x ms-1" aria-label="Clear" />}
+              <i className="bi bi-trash"></i>
             </button>
-          );
-        },
-      }),
-      columnHelper.accessor((row) => row.subcategory?.name, {
-        id: 'subcategory',
-        header: 'Subcategory',
-        cell: ({ row }) => {
-          const subcategory = row.original.subcategory;
-          const subcategoryName = subcategory?.name || '-';
-          if (!subcategory) return subcategoryName;
-          const colorCode = row.original.category?.colorCode;
-          const bgColor = colorCode || '#6c757d';
-          const active = filters.subcategoryId === subcategory.id;
-          return (
-            <button
-              type="button"
-              onClick={(e) => handleSubcategoryFilter(subcategory.id, row.original.category?.id, e)}
-              className={`badge text-white category-badge badge-subcategory text-truncate ${active ? 'shadow-sm category-badge--active' : ''}`}
-              style={{ backgroundColor: bgColor }}
-              title={active ? 'Clear subcategory filter' : `Filter by ${subcategoryName}`}
-            >
-              <span className="text-truncate">{subcategoryName}</span>
-              {active && <i className="bi bi-x ms-1" aria-label="Clear" />}
-            </button>
-          );
-        },
-      }),
-      columnHelper.accessor('description', {
-        header: 'Description',
-        cell: (info) => {
-          const desc = info.getValue() || '-';
-          return (
-            <span className="d-inline-block text-truncate mw-12" title={desc}>
-              {desc}
-            </span>
-          );
-        },
-      }),
-      columnHelper.accessor('attachmentCount', {
-        header: 'Att',
-        cell: (info) => {
-          const count = info.getValue() as number | undefined;
-          return (
-            <span className="badge bg-light text-dark" title="Active attachments">
-              <i className="bi bi-paperclip me-1" aria-hidden="true"></i>
-              {count || 0}
-            </span>
-          );
-        },
-      }),
-      columnHelper.accessor((row) => row.itemCount ?? row.items?.length ?? 0, {
-        id: 'itemCount',
-        header: 'Items',
-        cell: ({ row }) => {
-          // Use itemCount from API or fall back to items array length
-          const count = row.original.itemCount ?? row.original.items?.length ?? 0;
-          if (count === 0) {
-            return <span className="text-muted">-</span>;
-          }
-          return (
-            <span className="badge bg-info text-dark" title={`${count} line item(s)`}>
-              <i className="bi bi-list-ul me-1" aria-hidden="true"></i>
-              {count}
-            </span>
-          );
-        },
-      }),
-      columnHelper.accessor((row) => row.tags || [], {
-        id: 'tags',
-        header: 'Tags',
-        cell: ({ row }) => {
-          const tags = row.original.tags || [];
-          if (tags.length === 0) {
-            return <span className="text-muted">-</span>;
-          }
-          return (
-            <div className="tag-list">
-              {tags.map((tag) => (
-                <TagBadge
-                  key={tag.id}
-                  tag={tag}
-                  size="sm"
-                  onClick={() => handleTagFilter(tag.id)}
-                />
-              ))}
-            </div>
-          );
-        },
-      }),
-      columnHelper.display({
-        id: 'actions',
-        header: 'Actions',
-        cell: ({ row }) => (
-          <button
-            className="btn btn-sm btn-outline-danger"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleDeleteClick(row.original);
-            }}
-            aria-label={`Delete expense from ${row.original.date}`}
-            title="Delete expense"
-          >
-            <i className="bi bi-trash"></i>
-          </button>
-        ),
-      }),
-    ],
+          ),
+        }),
+      ]),
     [
       handleDeleteClick,
       handleCategoryFilter,
@@ -474,11 +478,10 @@ export default function ExpensesTable({
     ],
   );
 
-  const table = useReactTable({
+  const table = useTable({
+    features,
     data: data?.data || [],
     columns,
-    getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
     onSortingChange: setSorting,
     onPaginationChange: setPagination,
     manualPagination: true,
@@ -892,7 +895,7 @@ export default function ExpensesTable({
                               onClick: header.column.getToggleSortingHandler(),
                             }}
                           >
-                            {flexRender(header.column.columnDef.header, header.getContext())}
+                            <table.FlexRender header={header} />
                             {header.column.getCanSort() && (
                               <span className="ms-1">
                                 {{
@@ -940,9 +943,9 @@ export default function ExpensesTable({
                       className="table-row-clickable cursor-pointer"
                       aria-label={`Edit expense from ${row.original.date}`}
                     >
-                      {row.getVisibleCells().map((cell) => (
+                      {row.getAllCells().map((cell) => (
                         <td key={cell.id}>
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          <table.FlexRender cell={cell} />
                         </td>
                       ))}
                     </tr>
