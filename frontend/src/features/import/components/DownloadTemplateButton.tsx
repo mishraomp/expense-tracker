@@ -1,15 +1,13 @@
 export function DownloadTemplateButton() {
   const handleDownload = () => {
-    // Updated template to reflect data model: optional subcategory column
-    // Accepted date formats: MM/DD/YYYY or YYYY-MM-DD
-    // Category and Subcategory should be provided by NAME (case-insensitive match)
-    const headers = ['date', 'amount', 'description', 'category', 'subcategory'];
+    // Every column is required. Accepted date formats: MM/DD/YYYY or YYYY-MM-DD.
+    // Category, subcategory and tags are matched by name (case-insensitive) and must exist.
+    // Separate several tags with ';'.
+    const headers = ['date', 'amount', 'description', 'category', 'subcategory', 'tags'];
     const sampleData = [
-      ['2024-01-15', '45.50', 'Grocery shopping', 'Food', 'Groceries'],
-      ['2024-01-16', '120.00', 'Electric bill', 'Utilities', 'Electricity'],
-      ['2024-01-17', '25.99', 'Movie night', 'Entertainment', 'Movies'],
-      // Example with no subcategory
-      ['2024-01-18', '12.00', 'Coffee', 'Food', ''],
+      ['2024-01-15', '45.50', 'Grocery shopping', 'Food', 'Groceries', 'Costco'],
+      ['2024-01-16', '120.00', 'Electric bill', 'Utilities', 'Electricity', 'BC Hydro'],
+      ['2024-01-17', '25.99', 'Movie night', 'Entertainment', 'Movies', 'Netflix;Family'],
     ];
 
     const csvContent = [headers.join(','), ...sampleData.map((row) => row.join(','))].join('\n');

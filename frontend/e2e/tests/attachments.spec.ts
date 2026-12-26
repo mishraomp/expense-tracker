@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { loginViaKeycloak } from './helpers/auth';
+import { signIn } from './helpers/auth';
 import { createExpense, deleteExpense, generateTestExpense } from './helpers/fixtures';
 
 test.describe('Expense Attachments', () => {
   test.beforeEach(async ({ page }) => {
-    await loginViaKeycloak(page);
+    await signIn(page);
   });
 
   test('upload attachment to an expense and verify count', async ({ page }) => {

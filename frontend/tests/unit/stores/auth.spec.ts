@@ -1,59 +1,86 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { useAuthStore, AUTH_TOKEN } from '@/stores/auth';
+import { AxiosError, type AxiosResponse } from 'axios';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { queryClient } from '@/services/queryClient';
+import { endSession, getSession, startSession } from '@/services/session';
+import { useAuthStore } from '@/stores/auth';
+
+vi.mock('@/services/session', () => ({
+  getSession: vi.fn(),
+  startSession: vi.fn(),
+  endSession: vi.fn(),
+}));
+
+const user = { email: 'user@example.com', name: 'User One' };
+const refused = (status: number, message: string) =>
+  new AxiosError('refused', undefined, undefined, undefined, {
+    status,
+    data: { message },
+  } as AxiosResponse);
+const store = () => useAuthStore.getState();
 
 describe('auth store', () => {
   beforeEach(() => {
-    // reset state
+    vi.resetAllMocks();
     useAuthStore.setState({
       isInitialized: false,
       isAuthenticated: false,
-      isLoading: false,
-      token: null,
-      refreshToken: null,
       userInfo: {},
       error: null,
-      refreshIntervalId: null,
     });
   });
 
-  afterEach(() => {
-    // clear browser storage
-    localStorage.removeItem(AUTH_TOKEN);
+  it('continues an open session', async () => {
+    vi.mocked(getSession).mockResolvedValue(user);
+    expect(await store().init()).toBe(true);
+    expect(store().username()).toBe('User One');
+    await store().init();
+    expect(getSession).toHaveBeenCalledTimes(1);
   });
 
-  it('setLoading and setError update state', () => {
-    useAuthStore.getState().setLoading(true);
-    expect(useAuthStore.getState().isLoading).toBe(true);
-    useAuthStore.getState().setError('oops');
-    expect(useAuthStore.getState().error).toBe('oops');
+  it('shows no error when there is no session', async () => {
+    vi.mocked(getSession).mockRejectedValue(refused(401, 'Not signed in'));
+    expect(await store().init()).toBe(false);
+    expect(store()).toMatchObject({ isInitialized: true, error: null });
   });
 
-  it('clearAuthState clears and stops refresh', () => {
-    const stopSpy = vi.spyOn(useAuthStore.getState(), 'stopTokenRefresh');
-    useAuthStore.setState({ token: 'tok', isAuthenticated: true });
-    useAuthStore.getState().clearAuthState();
-    expect(useAuthStore.getState().token).toBeNull();
-    expect(stopSpy).toHaveBeenCalled();
+  it('says so when the server does not answer', async () => {
+    vi.mocked(getSession).mockRejectedValue(new AxiosError('Network Error'));
+    await store().init();
+    expect(store().error).toContain('does not answer');
   });
 
-  it('isLoggedIn returns false when no token', () => {
-    expect(useAuthStore.getState().isLoggedIn()).toBe(false);
-    useAuthStore.setState({ token: 't', isAuthenticated: true });
-    // validate audience depends on kc; override for the test
-    useAuthStore.setState({ validateAudience: () => true });
-    expect(useAuthStore.getState().isLoggedIn()).toBe(true);
+  it('signs in, and shows why it cannot', async () => {
+    vi.mocked(startSession).mockRejectedValueOnce(refused(401, 'Wrong email or password'));
+    expect(await store().signIn('a', 'b')).toBe(false);
+    expect(store()).toMatchObject({ isAuthenticated: false, error: 'Wrong email or password' });
+
+    vi.mocked(startSession).mockResolvedValueOnce(user);
+    expect(await store().signIn('a', 'b')).toBe(true);
+    expect(store()).toMatchObject({ isAuthenticated: true, error: null });
   });
 
-  it('username getter falls back to username', () => {
-    useAuthStore.setState({ userInfo: { username: 'u1' } });
-    expect(useAuthStore.getState().username()).toBe('u1');
+  it('logout removes the data of the user', async () => {
+    useAuthStore.setState({ isAuthenticated: true, userInfo: { email: 'x' } });
+    queryClient.setQueryData(['expenses'], [1]);
+    await store().logout();
+    expect(store()).toMatchObject({ isAuthenticated: false, userInfo: {}, error: null });
+    expect(queryClient.getQueryData(['expenses'])).toBeUndefined();
+    // An answer that was on its way must not say that the session has ended.
+    await store().login();
+    expect(store().error).toBeNull();
   });
 
-  it('hasRole validates audience and role membership', () => {
-    useAuthStore.setState({ userInfo: { roles: ['admin'] } });
-    // Make validateAudience false to start
-    useAuthStore.setState({ validateAudience: () => true });
-    expect(useAuthStore.getState().hasRole('admin')).toBe(true);
-    expect(useAuthStore.getState().hasRole(['admin', 'user'])).toBe(true);
+  it('stays signed in when logout fails', async () => {
+    useAuthStore.setState({ isAuthenticated: true });
+    vi.mocked(endSession).mockRejectedValue(new AxiosError('Network Error'));
+    await store().logout();
+    expect(store().isAuthenticated).toBe(true);
+  });
+
+  it('asks to sign in again when the session has ended', async () => {
+    useAuthStore.setState({ isAuthenticated: true });
+    await store().login();
+    expect(store().isAuthenticated).toBe(false);
+    expect(store().error).toContain('session has ended');
   });
 });

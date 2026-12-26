@@ -54,23 +54,17 @@ Thumbs.db
 *.seed
 *.pid.lock
 
-# Prisma
-prisma/dev.db
-prisma/dev.db-journal
 
 # Misc
 .cache/
 .eslintcache
 
 # Uploads (keep directory structure)
-backend/uploads/*
-!backend/uploads/.gitkeep
 backups
 
 # Disaster recovery — rclone Google Drive credentials, never commit
 docker/postgres/backup/rclone.conf
 **/.tanstack/**
-backend/public/**
 .expense-tracker-pids.json
 .tokensave
 .copilot-memory

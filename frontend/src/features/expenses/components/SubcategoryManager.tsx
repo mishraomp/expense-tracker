@@ -5,11 +5,13 @@ import {
   useDeleteSubcategory,
   useUpdateSubcategory,
 } from '../api/subcategoryApi';
-import api from '../../../services/api';
 import type { Category } from '../types/expense.types';
 
 interface SubcategoryManagerProps {
   category: Category;
+  /** The period the page is showing budgets for. */
+  startDate?: string;
+  endDate?: string;
 }
 
 /**
@@ -31,8 +33,15 @@ function hasCustomDateRange(startDate?: string | null, endDate?: string | null):
   return !(startDate.startsWith('1970-') && endDate.startsWith('9999-'));
 }
 
-export default function SubcategoryManager({ category }: SubcategoryManagerProps) {
-  const { data: subcategories, isLoading } = useSubcategories(category.id);
+export default function SubcategoryManager({
+  category,
+  startDate,
+  endDate,
+}: SubcategoryManagerProps) {
+  const { data: subcategories, isLoading } = useSubcategories(category.id, startDate || undefined);
+  const viewedRange = startDate && endDate ? { start: startDate, end: endDate } : null;
+  // The range of the budget loaded into the edit form, so clearing removes only that one
+  const [loadedBudget, setLoadedBudget] = useState<{ start: string; end: string } | null>(null);
   const create = useCreateSubcategory();
   const del = useDeleteSubcategory();
   const upd = useUpdateSubcategory();
@@ -93,7 +102,7 @@ export default function SubcategoryManager({ category }: SubcategoryManagerProps
   const handleUseDateRangeToggle = (checked: boolean) => {
     setUseDateRange(checked);
     if (checked && !budgetStartDate && !budgetEndDate) {
-      const defaults = getDefaultBudgetDates();
+      const defaults = viewedRange ?? getDefaultBudgetDates();
       setBudgetStartDate(defaults.start);
       setBudgetEndDate(defaults.end);
     }
@@ -102,7 +111,7 @@ export default function SubcategoryManager({ category }: SubcategoryManagerProps
   const handleEditingUseDateRangeToggle = (checked: boolean) => {
     setEditingUseDateRange(checked);
     if (checked && !editingBudgetStartDate && !editingBudgetEndDate) {
-      const defaults = getDefaultBudgetDates();
+      const defaults = viewedRange ?? getDefaultBudgetDates();
       setEditingBudgetStartDate(defaults.start);
       setEditingBudgetEndDate(defaults.end);
     }
@@ -121,15 +130,21 @@ export default function SubcategoryManager({ category }: SubcategoryManagerProps
     setEditingBudgetAmount(currentBudget || '');
     setEditingBudgetPeriod((currentPeriod as 'monthly' | 'annual') || 'monthly');
 
-    const hasCustom = hasCustomDateRange(currentStartDate, currentEndDate);
-    setEditingUseDateRange(hasCustom);
-    if (hasCustom) {
-      setEditingBudgetStartDate(currentStartDate || '');
-      setEditingBudgetEndDate(currentEndDate || '');
-    } else {
-      setEditingBudgetStartDate('');
-      setEditingBudgetEndDate('');
-    }
+    setLoadedBudget(
+      currentBudget && currentStartDate && currentEndDate
+        ? { start: currentStartDate, end: currentEndDate }
+        : null,
+    );
+
+    // A new budget belongs to the period on screen, not to today's month or year
+    const range = currentBudget
+      ? hasCustomDateRange(currentStartDate, currentEndDate)
+        ? { start: currentStartDate || '', end: currentEndDate || '' }
+        : null
+      : viewedRange;
+    setEditingUseDateRange(!!range);
+    setEditingBudgetStartDate(range?.start ?? '');
+    setEditingBudgetEndDate(range?.end ?? '');
   };
 
   const handleSaveEdit = async () => {
@@ -146,10 +161,11 @@ export default function SubcategoryManager({ category }: SubcategoryManagerProps
       } = { name: trimmed };
 
       if (!editingBudgetAmount) {
-        payload.budgetAmount = null;
-        payload.budgetPeriod = null;
-        payload.budgetStartDate = null;
-        payload.budgetEndDate = null;
+        if (loadedBudget) {
+          payload.budgetAmount = null;
+          payload.budgetStartDate = loadedBudget.start;
+          payload.budgetEndDate = loadedBudget.end;
+        }
       } else {
         payload.budgetAmount = editingBudgetAmount;
         if (editingUseDateRange && editingBudgetStartDate && editingBudgetEndDate) {
@@ -177,25 +193,31 @@ export default function SubcategoryManager({ category }: SubcategoryManagerProps
   };
 
   const handleDelete = async (id: string, subcatName: string) => {
+    if (!confirm(`Delete subcategory "${subcatName}"?`)) return;
     try {
-      const res = await api.get(`/subcategories/${id}/expenses-count`);
-      const count = res.data?.count ?? 0;
-      const confirmMsg =
-        count > 0
-          ? `Delete subcategory "${subcatName}"? ${count} linked expense(s) will keep the category and lose subcategory.`
-          : `Delete subcategory "${subcatName}"?`;
-      if (!confirm(confirmMsg)) return;
       await del.mutateAsync({ id, categoryId: category.id });
     } catch (err) {
-      console.error('Failed to delete subcategory:', err);
+      // The API refuses to delete a subcategory that expenses use
+      const message = (err as { response?: { data?: { message?: string } } }).response?.data
+        ?.message;
+      alert(message ?? 'Failed to delete subcategory');
     }
+  };
+
+  const toggleAdding = () => {
+    if (!isAdding && viewedRange) {
+      setUseDateRange(true);
+      setBudgetStartDate(viewedRange.start);
+      setBudgetEndDate(viewedRange.end);
+    }
+    setIsAdding(!isAdding);
   };
 
   return (
     <div className="mt-3">
       <div className="d-flex justify-content-between align-items-center mb-2">
         <h6 className="mb-0 text-muted">Subcategories</h6>
-        <button className="btn btn-sm btn-outline-primary" onClick={() => setIsAdding(!isAdding)}>
+        <button className="btn btn-sm btn-outline-primary" onClick={toggleAdding}>
           {isAdding ? 'Cancel' : '+ Add Subcategory'}
         </button>
       </div>

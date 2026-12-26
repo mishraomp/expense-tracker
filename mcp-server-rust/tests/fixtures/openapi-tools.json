@@ -1,0 +1,1888 @@
+[
+ {
+  "name": "expenses_find_all",
+  "title": "List expenses",
+  "description": "Lists expenses with filtering, sorting, and pagination — see each query parameter for details. sortOrder and sortBy are paired positionally (comma-separated lists).",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "page": {
+     "description": "Page number, 1-indexed. Defaults to 1.",
+     "type": "number"
+    },
+    "pageSize": {
+     "description": "Results per page, 1-100. Defaults to 20.",
+     "type": "number"
+    },
+    "categoryId": {
+     "description": "Filter to a single category UUID.",
+     "type": "string"
+    },
+    "subcategoryId": {
+     "description": "Filter to a single subcategory UUID.",
+     "type": "string"
+    },
+    "startDate": {
+     "description": "Inclusive lower bound on expense date (ISO 8601).",
+     "type": "string"
+    },
+    "endDate": {
+     "description": "Inclusive upper bound on expense date (ISO 8601).",
+     "type": "string"
+    },
+    "sortOrder": {
+     "description": "Comma-separated list, paired positionally with sortBy.",
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "asc",
+       "desc"
+      ]
+     }
+    },
+    "sortBy": {
+     "description": "Comma-separated list of date|amount|createdAt|updatedAt, paired positionally with sortOrder. Unrecognized values silently fall back to 'date' rather than erroring.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "filterYear": {
+     "description": "Filter to a specific year (or the whole year if filterMonth is omitted). Ignored if startDate or endDate is also provided.",
+     "type": "number"
+    },
+    "filterMonth": {
+     "description": "Filter to a specific month (1-12) within filterYear. Ignored if startDate or endDate is also provided, and has no effect unless filterYear is also set.",
+     "type": "number"
+    },
+    "itemName": {
+     "description": "Filter to expenses that have at least one item whose name contains this text (case-insensitive).",
+     "type": "string"
+    },
+    "tagIds": {
+     "description": "Filter to expenses tagged with any of these tag UUIDs (comma-separated string or array).",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "expenses_create",
+  "title": "Create an expense",
+  "description": "Creates a single expense. If recurring=true with recurrenceFrequency+numberOfRecurrences set, generates up to 365 recurring expenses and returns only the first one — any items array is ignored entirely when recurring is set. GST/PST amounts are auto-calculated server-side from gstApplicable/pstApplicable and the caller's tax rate; they are not accepted as input. Quirk: the recurring path does not calculate taxes at all — gstAmount/pstAmount are left at their database defaults for every expense in the generated series.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "amount": {
+     "type": "number",
+     "description": "Pre-tax subtotal (currency is implicitly CAD). GST/PST are computed additively on top of this."
+    },
+    "categoryId": {
+     "type": "string",
+     "description": "Category UUID."
+    },
+    "subcategoryId": {
+     "type": "string",
+     "description": "Subcategory UUID. Required; must belong to categoryId."
+    },
+    "date": {
+     "type": "string",
+     "description": "Expense date, ISO 8601 (YYYY-MM-DD)."
+    },
+    "description": {
+     "type": "string",
+     "description": "Merchant and what was bought. Required, not blank, max 500 characters."
+    },
+    "source": {
+     "type": "string",
+     "enum": [
+      "manual",
+      "imported",
+      "api"
+     ],
+     "description": "Where this expense originated. Defaults to 'manual' when omitted."
+    },
+    "recurring": {
+     "type": "boolean",
+     "description": "When true, requires recurrenceFrequency and numberOfRecurrences, and generates a series of expenses instead of one (see the create endpoint's notes)."
+    },
+    "recurrenceFrequency": {
+     "type": "string",
+     "enum": [
+      "weekly",
+      "biweekly",
+      "monthly",
+      "quarterly",
+      "yearly"
+     ],
+     "description": "Required only when recurring=true."
+    },
+    "numberOfRecurrences": {
+     "type": "number",
+     "description": "Required only when recurring=true. 1-365."
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "description": "Item name/description, max 200 characters."
+       },
+       "amount": {
+        "type": "number",
+        "description": "Item amount. When this DTO is used via the standalone /expenses/:expenseId/items endpoints, the sum of all items must not exceed the parent expense's amount (400 if exceeded) — this is NOT enforced when items are embedded inline inside POST /expenses."
+       },
+       "categoryId": {
+        "type": "string",
+        "description": "Optional category UUID for this item, independent of the parent expense's category."
+       },
+       "subcategoryId": {
+        "type": "string",
+        "description": "Optional subcategory UUID for this item. Must belong to categoryId when both are set."
+       },
+       "notes": {
+        "type": "string",
+        "description": "Optional free-text note, max 500 characters."
+       },
+       "gstApplicable": {
+        "type": "boolean",
+        "description": "Whether GST applies to this item. Only honored when this item is embedded inside CreateExpenseDto.items on POST /expenses — silently ignored when posted through the standalone /expenses/:expenseId/items or .../items/bulk endpoints."
+       },
+       "pstApplicable": {
+        "type": "boolean",
+        "description": "Whether PST applies to this item. Only honored when this item is embedded inside CreateExpenseDto.items on POST /expenses — silently ignored when posted through the standalone /expenses/:expenseId/items or .../items/bulk endpoints."
+       }
+      },
+      "required": [
+       "name",
+       "amount"
+      ],
+      "additionalProperties": {}
+     },
+     "description": "Optional line items. Their amounts are NOT validated against the parent amount on this endpoint (unlike the standalone /expenses/:id/items endpoints, which do enforce sum(items) <= amount). Per-item gstApplicable/pstApplicable override the parent's when set."
+    },
+    "tagIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Tag UUIDs. At least one, at most 10."
+    },
+    "gstApplicable": {
+     "type": "boolean",
+     "description": "Whether GST applies — used to compute gstAmount server-side."
+    },
+    "pstApplicable": {
+     "type": "boolean",
+     "description": "Whether PST applies — used to compute pstAmount server-side."
+    }
+   },
+   "required": [
+    "amount",
+    "categoryId",
+    "subcategoryId",
+    "date",
+    "description",
+    "tagIds"
+   ]
+  }
+ },
+ {
+  "name": "expenses_bulk_create",
+  "title": "Create multiple expenses",
+  "description": "Bulk-creates expenses using category/subcategory NAMES (not UUIDs) — a different contract from POST /expenses. Detects and skips exact amount+date+description duplicates (reported, not an error). GST/PST are never calculated for bulk-created expenses. source is always stored as 'manual' regardless of what's sent. Returns {created, duplicates, failed, summary}, not a plain expense object — inspect summary to see how many of each outcome occurred.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "expenses": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "amount": {
+        "type": "number",
+        "description": "Pre-tax subtotal (currency is implicitly CAD). GST/PST are computed additively on top of this."
+       },
+       "categoryName": {
+        "type": "string",
+        "description": "Exact category name, matched against your own categories or predefined categories. An unmatched name does not fail the whole batch — that row is reported in failed[] and the rest still process."
+       },
+       "subcategoryName": {
+        "type": "string",
+        "description": "Subcategory name under that category. Required."
+       },
+       "date": {
+        "type": "string",
+        "description": "Expense date, ISO 8601 (YYYY-MM-DD)."
+       },
+       "description": {
+        "type": "string",
+        "description": "Merchant and what was bought. Required, not blank, max 500 characters."
+       },
+       "tagNames": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Names of existing tags (case-insensitive). At least one, at most 10."
+       },
+       "source": {
+        "type": "string",
+        "enum": [
+         "manual",
+         "imported",
+         "api"
+        ],
+        "description": "Ignored — bulk-imported expenses are always stored with source='manual' regardless of what's sent here."
+       }
+      },
+      "required": [
+       "amount",
+       "categoryName",
+       "subcategoryName",
+       "date",
+       "description",
+       "tagNames"
+      ],
+      "additionalProperties": {}
+     },
+     "description": "Array of expenses identified by category/subcategory NAME rather than UUID — see POST /expenses/bulk. At least one required."
+    }
+   },
+   "required": [
+    "expenses"
+   ]
+  }
+ },
+ {
+  "name": "expenses_get_totals",
+  "title": "Calculate expense totals",
+  "description": "Sums expenses matching the filters. If categoryId is provided, also returns the effective budget (subcategory budget takes precedence over category budget) for the period — skipped if only subcategoryId is given without categoryId. Unlike GET /expenses, these query params are NOT validated — malformed dates/UUIDs silently yield empty or incorrect results instead of a 400.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "categoryId": {
+     "description": "Category UUID.",
+     "type": "string"
+    },
+    "subcategoryId": {
+     "description": "Subcategory UUID.",
+     "type": "string"
+    },
+    "startDate": {
+     "description": "Inclusive start date, YYYY-MM-DD.",
+     "type": "string"
+    },
+    "endDate": {
+     "description": "Inclusive end date, YYYY-MM-DD.",
+     "type": "string"
+    },
+    "filterYear": {
+     "description": "Calendar year filter.",
+     "type": "number"
+    },
+    "filterMonth": {
+     "description": "Calendar month filter, 1-12.",
+     "type": "number"
+    }
+   }
+  }
+ },
+ {
+  "name": "expenses_find_one",
+  "title": "Get an expense",
+  "description": "Gets a single expense by ID, including its items and tags.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Expense UUID."
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "expenses_update",
+  "title": "Update an expense",
+  "description": "Partial update. Providing amount/gstApplicable/pstApplicable triggers server-side tax recalculation; if the expense has items, updated gst/pstApplicable cascade to override every item's tax flag. subcategoryId:null clears the subcategory (valid). categoryId:null is invalid — category is required and will cause a server error. Sending tagIds (even []) fully replaces the existing tag set.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Expense UUID."
+    },
+    "amount": {
+     "type": "number",
+     "description": "Pre-tax subtotal (currency is implicitly CAD). GST/PST are computed additively on top of this."
+    },
+    "categoryId": {
+     "type": "string",
+     "description": "Category UUID."
+    },
+    "date": {
+     "type": "string",
+     "description": "Expense date, ISO 8601 (YYYY-MM-DD)."
+    },
+    "source": {
+     "type": "string",
+     "enum": [
+      "manual",
+      "imported",
+      "api"
+     ],
+     "description": "Where this expense originated. Defaults to 'manual' when omitted."
+    },
+    "recurring": {
+     "type": "boolean",
+     "description": "When true, requires recurrenceFrequency and numberOfRecurrences, and generates a series of expenses instead of one (see the create endpoint's notes)."
+    },
+    "recurrenceFrequency": {
+     "type": "string",
+     "enum": [
+      "weekly",
+      "biweekly",
+      "monthly",
+      "quarterly",
+      "yearly"
+     ],
+     "description": "Required only when recurring=true."
+    },
+    "numberOfRecurrences": {
+     "type": "number",
+     "description": "Required only when recurring=true. 1-365."
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "description": "Item name/description, max 200 characters."
+       },
+       "amount": {
+        "type": "number",
+        "description": "Item amount. When this DTO is used via the standalone /expenses/:expenseId/items endpoints, the sum of all items must not exceed the parent expense's amount (400 if exceeded) — this is NOT enforced when items are embedded inline inside POST /expenses."
+       },
+       "categoryId": {
+        "type": "string",
+        "description": "Optional category UUID for this item, independent of the parent expense's category."
+       },
+       "subcategoryId": {
+        "type": "string",
+        "description": "Optional subcategory UUID for this item. Must belong to categoryId when both are set."
+       },
+       "notes": {
+        "type": "string",
+        "description": "Optional free-text note, max 500 characters."
+       },
+       "gstApplicable": {
+        "type": "boolean",
+        "description": "Whether GST applies to this item. Only honored when this item is embedded inside CreateExpenseDto.items on POST /expenses — silently ignored when posted through the standalone /expenses/:expenseId/items or .../items/bulk endpoints."
+       },
+       "pstApplicable": {
+        "type": "boolean",
+        "description": "Whether PST applies to this item. Only honored when this item is embedded inside CreateExpenseDto.items on POST /expenses — silently ignored when posted through the standalone /expenses/:expenseId/items or .../items/bulk endpoints."
+       }
+      },
+      "required": [
+       "name",
+       "amount"
+      ],
+      "additionalProperties": {}
+     },
+     "description": "Optional line items. Their amounts are NOT validated against the parent amount on this endpoint (unlike the standalone /expenses/:id/items endpoints, which do enforce sum(items) <= amount). Per-item gstApplicable/pstApplicable override the parent's when set."
+    },
+    "gstApplicable": {
+     "type": "boolean",
+     "description": "Whether GST applies — used to compute gstAmount server-side."
+    },
+    "pstApplicable": {
+     "type": "boolean",
+     "description": "Whether PST applies — used to compute pstAmount server-side."
+    },
+    "subcategoryId": {
+     "type": "string",
+     "description": "Subcategory UUID; must belong to the expense's category."
+    },
+    "description": {
+     "type": "string",
+     "description": "Not blank, max 500 characters."
+    },
+    "tagIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Replaces the tag set. At least one, at most 10."
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "expenses_remove",
+  "title": "Delete an expense",
+  "description": "Soft-deletes the expense (sets deletedAt) — the record is not physically removed.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Expense UUID."
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "expense_items_find_all",
+  "title": "List all items for an expense",
+  "description": "Lists all non-deleted items for an expense, plus a summary total across them.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "expenseId": {
+     "type": "string",
+     "description": "Parent expense ID"
+    }
+   },
+   "required": [
+    "expenseId"
+   ]
+  }
+ },
+ {
+  "name": "expense_items_create",
+  "title": "Create a new expense item",
+  "description": "Item amount must not push the sum of the expense's items above the expense total (400 if exceeded). Note: gstApplicable/pstApplicable sent here are currently ignored — tax is not calculated for items added via this endpoint (unlike embedding items inline in POST /expenses, which does compute taxes).",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "expenseId": {
+     "type": "string",
+     "description": "Parent expense ID"
+    },
+    "name": {
+     "type": "string",
+     "description": "Item name/description, max 200 characters."
+    },
+    "amount": {
+     "type": "number",
+     "description": "Item amount. When this DTO is used via the standalone /expenses/:expenseId/items endpoints, the sum of all items must not exceed the parent expense's amount (400 if exceeded) — this is NOT enforced when items are embedded inline inside POST /expenses."
+    },
+    "categoryId": {
+     "type": "string",
+     "description": "Optional category UUID for this item, independent of the parent expense's category."
+    },
+    "subcategoryId": {
+     "type": "string",
+     "description": "Optional subcategory UUID for this item. Must belong to categoryId when both are set."
+    },
+    "notes": {
+     "type": "string",
+     "description": "Optional free-text note, max 500 characters."
+    },
+    "gstApplicable": {
+     "type": "boolean",
+     "description": "Whether GST applies to this item. Only honored when this item is embedded inside CreateExpenseDto.items on POST /expenses — silently ignored when posted through the standalone /expenses/:expenseId/items or .../items/bulk endpoints."
+    },
+    "pstApplicable": {
+     "type": "boolean",
+     "description": "Whether PST applies to this item. Only honored when this item is embedded inside CreateExpenseDto.items on POST /expenses — silently ignored when posted through the standalone /expenses/:expenseId/items or .../items/bulk endpoints."
+    }
+   },
+   "required": [
+    "expenseId",
+    "name",
+    "amount"
+   ]
+  }
+ },
+ {
+  "name": "expense_items_remove_all",
+  "title": "Delete all items for an expense",
+  "description": "Soft delete — the record is not physically removed.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "expenseId": {
+     "type": "string",
+     "description": "Parent expense ID"
+    }
+   },
+   "required": [
+    "expenseId"
+   ]
+  }
+ },
+ {
+  "name": "expense_items_bulk_create",
+  "title": "Create multiple expense items at once",
+  "description": "The combined amount of the new items must not push the sum of the expense's items above the expense total (400 if exceeded). Note: gstApplicable/pstApplicable sent here are currently ignored — tax is not calculated for items added via this endpoint (unlike embedding items inline in POST /expenses, which does compute taxes).",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "expenseId": {
+     "type": "string",
+     "description": "Parent expense ID"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "description": "Item name/description, max 200 characters."
+       },
+       "amount": {
+        "type": "number",
+        "description": "Item amount. When this DTO is used via the standalone /expenses/:expenseId/items endpoints, the sum of all items must not exceed the parent expense's amount (400 if exceeded) — this is NOT enforced when items are embedded inline inside POST /expenses."
+       },
+       "categoryId": {
+        "type": "string",
+        "description": "Optional category UUID for this item, independent of the parent expense's category."
+       },
+       "subcategoryId": {
+        "type": "string",
+        "description": "Optional subcategory UUID for this item. Must belong to categoryId when both are set."
+       },
+       "notes": {
+        "type": "string",
+        "description": "Optional free-text note, max 500 characters."
+       },
+       "gstApplicable": {
+        "type": "boolean",
+        "description": "Whether GST applies to this item. Only honored when this item is embedded inside CreateExpenseDto.items on POST /expenses — silently ignored when posted through the standalone /expenses/:expenseId/items or .../items/bulk endpoints."
+       },
+       "pstApplicable": {
+        "type": "boolean",
+        "description": "Whether PST applies to this item. Only honored when this item is embedded inside CreateExpenseDto.items on POST /expenses — silently ignored when posted through the standalone /expenses/:expenseId/items or .../items/bulk endpoints."
+       }
+      },
+      "required": [
+       "name",
+       "amount"
+      ],
+      "additionalProperties": {}
+     },
+     "description": "Request body array"
+    }
+   },
+   "required": [
+    "expenseId",
+    "items"
+   ]
+  }
+ },
+ {
+  "name": "expense_items_find_one",
+  "title": "Get a single expense item",
+  "description": "Gets one line item belonging to an expense.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "expenseId": {
+     "type": "string",
+     "description": "Parent expense ID"
+    },
+    "itemId": {
+     "type": "string",
+     "description": "Item ID"
+    }
+   },
+   "required": [
+    "expenseId",
+    "itemId"
+   ]
+  }
+ },
+ {
+  "name": "expense_items_update",
+  "title": "Update an expense item",
+  "description": "Amount changes are validated against the parent expense total. Changing gstApplicable/pstApplicable updates the flags only — gstAmount/pstAmount are NOT recalculated by this endpoint.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "expenseId": {
+     "type": "string",
+     "description": "Parent expense ID"
+    },
+    "itemId": {
+     "type": "string",
+     "description": "Item ID"
+    },
+    "name": {
+     "type": "string",
+     "description": "Item name/description, max 200 characters."
+    },
+    "amount": {
+     "type": "number",
+     "description": "Item amount. When this DTO is used via the standalone /expenses/:expenseId/items endpoints, the sum of all items must not exceed the parent expense's amount (400 if exceeded) — this is NOT enforced when items are embedded inline inside POST /expenses."
+    },
+    "categoryId": {
+     "type": "string",
+     "description": "Optional category UUID for this item, independent of the parent expense's category."
+    },
+    "subcategoryId": {
+     "type": "string",
+     "description": "Optional subcategory UUID for this item. Must belong to categoryId when both are set."
+    },
+    "notes": {
+     "type": "string",
+     "description": "Optional free-text note, max 500 characters."
+    },
+    "gstApplicable": {
+     "type": "boolean",
+     "description": "Whether GST applies to this item. Only honored when this item is embedded inside CreateExpenseDto.items on POST /expenses — silently ignored when posted through the standalone /expenses/:expenseId/items or .../items/bulk endpoints."
+    },
+    "pstApplicable": {
+     "type": "boolean",
+     "description": "Whether PST applies to this item. Only honored when this item is embedded inside CreateExpenseDto.items on POST /expenses — silently ignored when posted through the standalone /expenses/:expenseId/items or .../items/bulk endpoints."
+    }
+   },
+   "required": [
+    "expenseId",
+    "itemId"
+   ]
+  }
+ },
+ {
+  "name": "expense_items_remove",
+  "title": "Delete an expense item",
+  "description": "Soft delete — the record is not physically removed.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "expenseId": {
+     "type": "string",
+     "description": "Parent expense ID"
+    },
+    "itemId": {
+     "type": "string",
+     "description": "Item ID"
+    }
+   },
+   "required": [
+    "expenseId",
+    "itemId"
+   ]
+  }
+ },
+ {
+  "name": "attachments_list",
+  "title": "List active attachments for a record",
+  "description": "Lists ACTIVE attachments for a record (oldest first) — removed attachments are hidden. Response shape (originalFilename field, no retentionExpiresAt) differs from the upload/replace/remove responses (filename field, includes retentionExpiresAt).",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "expense",
+      "income"
+     ],
+     "description": "Which kind of record id refers to."
+    },
+    "id": {
+     "type": "string",
+     "description": "Expense or income UUID."
+    }
+   },
+   "required": [
+    "type",
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "attachments_remove",
+  "title": "Remove an attachment",
+  "description": "Soft-delete: marks the attachment REMOVED and schedules Drive deletion after a 90-day retention window. Not an immediate delete — the Drive file still exists until the retention window elapses. Fails with 404 if the attachment does not exist.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Attachment UUID."
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "attachments_list_orphans",
+  "title": "Scan for orphaned attachments",
+  "description": "IMPORTANT — always returns an empty list today. Orphan scanning requires iterating all users' Drive files, which isn't supported under the current per-user OAuth model. This is a known limitation, not a sign there are no orphans.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {}
+  }
+ },
+ {
+  "name": "bulk_get_job_status",
+  "title": "Get bulk upload job status",
+  "description": "Gets the status and progress counters of a bulk upload job. 404 if jobId is unknown.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "jobId": {
+     "type": "string",
+     "description": "Bulk upload job ID."
+    }
+   },
+   "required": [
+    "jobId"
+   ]
+  }
+ },
+ {
+  "name": "bulk_cancel_job",
+  "title": "Cancel a bulk upload job",
+  "description": "Cancels a pending or running job. Calling this on an already completed/canceled/failed job is a silent no-op — it still returns 200 with the job unchanged, not an error. 404 if jobId is unknown.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "jobId": {
+     "type": "string",
+     "description": "Bulk upload job ID."
+    }
+   },
+   "required": [
+    "jobId"
+   ]
+  }
+ },
+ {
+  "name": "oauth_authorize",
+  "title": "Get the Google Drive authorization URL",
+  "description": "Returns a Google OAuth consent screen URL that a human must open in a browser and complete. NOT SUITABLE for programmatic/LLM tool calling — there's nothing actionable to do with the URL string alone.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {}
+  }
+ },
+ {
+  "name": "oauth_exchange",
+  "title": "Exchange a Google authorization code",
+  "description": "Exchanges a Google-issued authorization code for tokens. NOT SUITABLE for programmatic/LLM tool calling — the code is single-use, short-lived, and obtainable only via the browser redirect from Google's consent screen; an LLM cannot obtain it independently.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "code": {
+     "type": "string",
+     "description": "Authorization code from Google's OAuth redirect."
+    }
+   },
+   "required": [
+    "code"
+   ]
+  }
+ },
+ {
+  "name": "oauth_revoke",
+  "title": "Revoke the Google Drive connection",
+  "description": "Deletes the caller's stored Google Drive refresh token, disconnecting the account.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {}
+  }
+ },
+ {
+  "name": "oauth_status",
+  "title": "Check Google Drive connection status",
+  "description": "Checks whether the caller has a connected Google Drive account. This DOES contact Google (it mints a fresh access token from the stored refresh token on every call) — it can be slow, fail, or be rate-limited if Google is unreachable or the refresh token was revoked.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {}
+  }
+ },
+ {
+  "name": "categories_find_all",
+  "title": "List categories",
+  "description": "Lists predefined + the caller's custom categories, each enriched with its currently-active budget for the given date.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "targetDate": {
+     "description": "ISO date (YYYY-MM-DD); selects which budget period is active for each category. Defaults to today.",
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "categories_create",
+  "title": "Create a category",
+  "description": "Creates a custom category owned by the caller. See CreateCategoryDto for field semantics, including name-uniqueness and budget precedence rules.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "budgetAmount": {
+     "description": "Budget amount for this category, as a decimal number or numeric string.\nPrecedence with budgetPeriod/budgetStartDate/budgetEndDate: explicit\nbudgetStartDate+budgetEndDate win; else budgetPeriod ('monthly' |\n'annual') computes the CURRENT calendar month/year; else budgetAmount\nalone falls back to a wide recurring range.",
+     "type": [
+      "string",
+      "number"
+     ]
+    },
+    "budgetPeriod": {
+     "type": "string",
+     "enum": [
+      "monthly",
+      "annual"
+     ],
+     "description": "Budget period: 'monthly' or 'annual'. Used to compute the budget's date\nrange (current calendar month/year) when explicit start/end dates are\nnot provided. See budgetAmount for the full precedence rules."
+    },
+    "name": {
+     "type": "string",
+     "description": "Category name. Uniqueness is case-insensitive but is only checked\nagainst the caller's OTHER custom categories — a custom category CAN\nduplicate a predefined category's name."
+    },
+    "colorCode": {
+     "type": "string",
+     "description": "Optional display color for the category."
+    },
+    "icon": {
+     "type": "string",
+     "description": "Optional icon identifier for the category."
+    },
+    "budgetStartDate": {
+     "type": "string",
+     "description": "Explicit budget period start date (YYYY-MM-DD). Takes precedence over\nbudgetPeriod when both budgetStartDate and budgetEndDate are provided."
+    },
+    "budgetEndDate": {
+     "type": "string",
+     "description": "Explicit budget period end date (YYYY-MM-DD). Takes precedence over\nbudgetPeriod when both budgetStartDate and budgetEndDate are provided."
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "categories_update",
+  "title": "Update a category",
+  "description": "For type:'predefined' categories, changing name or icon throws 403 — only colorCode and budget fields are editable on predefined categories. See UpdateCategoryDto for the budgetAmount tri-state (omit vs. null vs. value) semantics.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Category UUID."
+    },
+    "budgetAmount": {
+     "description": "Budget amount, as a decimal number or numeric string. Tri-state: OMIT to\nleave the existing budget unchanged; set explicitly to null to REMOVE\nthe budget; set to a value to create/replace it using the\nbudgetPeriod/budgetStartDate/budgetEndDate precedence described on\nCreateCategoryDto.",
+     "type": [
+      "string",
+      "number",
+      "null"
+     ]
+    },
+    "budgetPeriod": {
+     "anyOf": [
+      {
+       "type": "string",
+       "enum": [
+        "monthly",
+        "annual"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "Budget period: 'monthly' or 'annual'. Only consulted when budgetAmount\nis also being set to a value."
+    },
+    "name": {
+     "type": "string",
+     "description": "New category name. Rejected with 403 for predefined categories.\nUniqueness is case-insensitive, checked only against the caller's OTHER\ncustom categories (a custom category CAN duplicate a predefined name)."
+    },
+    "colorCode": {
+     "type": "string",
+     "description": "New display color for the category. Editable even on predefined\ncategories."
+    },
+    "icon": {
+     "type": "string",
+     "description": "New icon identifier. Rejected with 403 for predefined categories."
+    },
+    "budgetStartDate": {
+     "description": "Explicit budget period start date (YYYY-MM-DD). Takes precedence over\nbudgetPeriod when both budgetStartDate and budgetEndDate are provided.",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "budgetEndDate": {
+     "description": "Explicit budget period end date (YYYY-MM-DD). Takes precedence over\nbudgetPeriod when both budgetStartDate and budgetEndDate are provided.",
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "categories_remove",
+  "title": "Delete a category",
+  "description": "Soft-deletes a custom category owned by the caller (sets deletedAt) — the record is not physically removed. Predefined or other-users' categories return 403.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Category UUID."
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "import_get_session",
+  "title": "Get import session status",
+  "description": "Gets an import session's status and results. Both 'session not found' and 'session belongs to another user' return HTTP 400 (not 404/403) — the two cases aren't distinguishable by status code.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "description": "Import session UUID."
+    }
+   },
+   "required": [
+    "sessionId"
+   ]
+  }
+ },
+ {
+  "name": "subcategories_find_all",
+  "title": "List subcategories",
+  "description": "Lists subcategories, optionally filtered by category. KNOWN GAP: not scoped by user — omitting categoryId returns every user’s subcategories, not just the caller’s.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "categoryId": {
+     "description": "Parent category UUID to filter by. Omitting it lists subcategories across ALL categories.",
+     "type": "string"
+    },
+    "targetDate": {
+     "description": "YYYY-MM-DD; selects which budget is shown for each subcategory. Defaults\nto today.",
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "subcategories_create",
+  "title": "Create a subcategory",
+  "description": "Parent category must exist (400 if not). Name uniqueness is per-category and CASE-SENSITIVE (unlike categories/tags) — 'Groceries' and 'groceries' can coexist as siblings; 409 on an exact duplicate. Capped at 50 subcategories per category (409 if exceeded).",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "budgetPeriod": {
+     "type": "string",
+     "enum": [
+      "monthly",
+      "annual"
+     ],
+     "description": "'monthly' or 'annual'."
+    },
+    "name": {
+     "type": "string",
+     "description": "Max 100 chars."
+    },
+    "categoryId": {
+     "type": "string",
+     "description": "Parent category UUID; must exist."
+    },
+    "budgetAmount": {
+     "type": "string",
+     "description": "Decimal amount as a string."
+    },
+    "budgetStartDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD. Explicit dates take precedence over budgetPeriod when both\nare present."
+    },
+    "budgetEndDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD. Explicit dates take precedence over budgetPeriod when both\nare present."
+    }
+   },
+   "required": [
+    "name",
+    "categoryId"
+   ]
+  }
+ },
+ {
+  "name": "subcategories_find_one",
+  "title": "Get a subcategory",
+  "description": "Gets a single subcategory by ID, including its parent category. KNOWN GAP: not scoped by user — any authenticated caller can read any subcategory by ID.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Subcategory UUID."
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "subcategories_update",
+  "title": "Update a subcategory",
+  "description": "Changing categoryId moves the subcategory to a different category (re-validates it exists, re-checks name uniqueness in the new parent). KNOWN GAP: not scoped by user — any authenticated caller can update any subcategory by ID.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Subcategory UUID."
+    },
+    "budgetPeriod": {
+     "anyOf": [
+      {
+       "type": "string",
+       "enum": [
+        "monthly",
+        "annual"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "'monthly' or 'annual'."
+    },
+    "name": {
+     "type": "string",
+     "description": "Max 100 chars."
+    },
+    "categoryId": {
+     "type": "string",
+     "description": "Parent category UUID; must exist. Setting this moves the subcategory to\na different category."
+    },
+    "budgetAmount": {
+     "description": "Decimal amount as a string; omit to leave unchanged. Set to null to remove\na budget: with budgetStartDate and budgetEndDate only the budget for that\nexact range is removed, without them every budget is removed.",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "budgetStartDate": {
+     "description": "YYYY-MM-DD. Explicit dates take precedence over budgetPeriod when both\nare present.",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "budgetEndDate": {
+     "description": "YYYY-MM-DD. Explicit dates take precedence over budgetPeriod when both\nare present.",
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "subcategories_remove",
+  "title": "Delete a subcategory",
+  "description": "Hard-deletes the subcategory row. Any expenses/expense_items referencing it have their subcategory_id set to NULL (not deleted); any budgets tied to it are cascade-deleted. The returned affectedExpenses count only covers the expenses table, not expense_items or budgets. Contract note: unlike tags.controller.ts delete (204 No Content), this returns 200 with a body. KNOWN GAP: not scoped by user — any authenticated caller can delete any subcategory by ID.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Subcategory UUID."
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "subcategories_get_expenses_count",
+  "title": "Count expenses in a subcategory",
+  "description": "Counts rows in the expenses table only — does not include expense_items referencing this subcategory.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Subcategory UUID."
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "reports_get_spending_over_time",
+  "title": "Get spending grouped over time",
+  "description": "startDate/endDate are inclusive. interval controls bucket granularity: day=raw date, week=DATE_TRUNC('week',...), month=DATE_TRUNC('month',...).",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "interval": {
+     "type": "string",
+     "enum": [
+      "day",
+      "week",
+      "month"
+     ],
+     "description": "Bucket granularity. One of: 'day' (raw date), 'week'\n(DATE_TRUNC('week', ...)), 'month' (DATE_TRUNC('month', ...))."
+    },
+    "startDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    },
+    "endDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    },
+    "categoryId": {
+     "description": "Category UUID filter.",
+     "type": "string"
+    },
+    "subcategoryId": {
+     "description": "Subcategory UUID filter.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "interval",
+    "startDate",
+    "endDate"
+   ]
+  }
+ },
+ {
+  "name": "reports_get_spending_by_category",
+  "title": "Get spending grouped by category",
+  "description": "Sums by the expense's own category_id only — does NOT account for per-line-item category overrides (unlike spending-by-category-tags/items/top/items/search, which do via COALESCE(item.category_id, expense.category_id)).",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "startDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    },
+    "endDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    },
+    "categoryId": {
+     "description": "Category UUID filter.",
+     "type": "string"
+    },
+    "subcategoryId": {
+     "description": "Subcategory UUID filter.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "startDate",
+    "endDate"
+   ]
+  }
+ },
+ {
+  "name": "reports_get_spending_by_category_tags",
+  "title": "Get expenses matching a category or tags",
+  "description": "Requires at least one of categoryId or tagIds (400 otherwise). When both are given, matching is OR, not AND — an expense matching EITHER the category or the tags is included. Tags match a tag on the expense itself OR on any of its line items; categoryId similarly matches the expense's own category OR a line-item-level category override.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "startDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    },
+    "endDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    },
+    "categoryId": {
+     "description": "Category UUID filter.",
+     "type": "string"
+    },
+    "tagIds": {
+     "description": "Tag UUIDs, as repeated values or a comma-separated list.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "startDate",
+    "endDate"
+   ]
+  }
+ },
+ {
+  "name": "reports_get_spending_by_subcategory",
+  "title": "Get spending grouped by subcategory",
+  "description": "Reuses the category query DTO for a subcategory-grouped report. Prefers item-level subcategory assignment; falls back to expense-level assignment only when no item shares that subcategory, to avoid double-counting.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "startDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    },
+    "endDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    },
+    "categoryId": {
+     "description": "Category UUID filter.",
+     "type": "string"
+    },
+    "subcategoryId": {
+     "description": "Subcategory UUID filter.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "startDate",
+    "endDate"
+   ]
+  }
+ },
+ {
+  "name": "reports_get_budget_vs_actual",
+  "title": "Compare monthly budget with actual spending",
+  "description": "Compares monthly actual spending against a monthly-equivalent budget figure (subcategory budgets overlapping the date range take precedence over category budgets, annual budgets normalized to /12) for each month in the range.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "startDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    },
+    "endDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    },
+    "categoryId": {
+     "description": "Category UUID filter.",
+     "type": "string"
+    },
+    "subcategoryId": {
+     "description": "Subcategory UUID filter.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "startDate",
+    "endDate"
+   ]
+  }
+ },
+ {
+  "name": "reports_get_category_budget_report",
+  "title": "Get the category budget report",
+  "description": "Budget report backed by the vw_category_budget_report DB view.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "startDate": {
+     "description": "YYYY-MM-DD. Only budget periods overlapping this range are included.",
+     "type": "string"
+    },
+    "endDate": {
+     "description": "YYYY-MM-DD. Only budget periods overlapping this range are included.",
+     "type": "string"
+    },
+    "categoryId": {
+     "description": "Restrict the report to a single category UUID.",
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "reports_get_subcategory_budget_report",
+  "title": "Get the subcategory budget report",
+  "description": "Budget report backed by the vw_subcategory_budget_report DB view.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "startDate": {
+     "description": "YYYY-MM-DD. Only budget periods overlapping this range are included.",
+     "type": "string"
+    },
+    "endDate": {
+     "description": "YYYY-MM-DD. Only budget periods overlapping this range are included.",
+     "type": "string"
+    },
+    "categoryId": {
+     "description": "Restrict the report to subcategories of this category UUID.",
+     "type": "string"
+    },
+    "subcategoryId": {
+     "description": "Restrict the report to a single subcategory UUID.",
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "reports_get_income_vs_expense",
+  "title": "Compare income and expenses",
+  "description": "Omitting both startDate and endDate sums ALL-TIME income/expenses — there is no default date range.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "startDate": {
+     "description": "YYYY-MM-DD, inclusive.",
+     "type": "string"
+    },
+    "endDate": {
+     "description": "YYYY-MM-DD, inclusive.",
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "reports_get_total_budget",
+  "title": "Get total overlapping budget amount",
+  "description": "Sums ALL category-level AND subcategory-level budgets overlapping the range with no precedence/dedup — if a category and one of its subcategories both have overlapping budgets, BOTH amounts are added (unlike budget-vs-actual, which applies subcategory-overrides-category precedence).",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "startDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    },
+    "endDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    }
+   },
+   "required": [
+    "startDate",
+    "endDate"
+   ]
+  }
+ },
+ {
+  "name": "reports_get_budgeted_expenses",
+  "title": "Get total expenses covered by a budget",
+  "description": "An expense counts as 'budgeted' if its category OR its subcategory has an overlapping budget for the range.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "startDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    },
+    "endDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    }
+   },
+   "required": [
+    "startDate",
+    "endDate"
+   ]
+  }
+ },
+ {
+  "name": "reports_get_top_expense_items",
+  "title": "Get the highest-spending expense items",
+  "description": "Groups items by LOWER(TRIM(name)) across categories and dates. Default limit=10. The categoryName/categoryId shown per group is the statistically most-frequent category among the grouped items, not a guaranteed single true category.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "startDate": {
+     "description": "YYYY-MM-DD, inclusive.",
+     "type": "string"
+    },
+    "endDate": {
+     "description": "YYYY-MM-DD, inclusive.",
+     "type": "string"
+    },
+    "categoryId": {
+     "description": "Restrict to items whose effective category (line-item override, else expense category) matches this UUID.",
+     "type": "string"
+    },
+    "limit": {
+     "description": "Max number of grouped items to return. Defaults to 10.",
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "reports_get_subcategory_line_items",
+  "title": "List line items for a subcategory",
+  "description": "Returns ONLY expense_items (line items) assigned to this subcategory — explicitly EXCLUDES expenses directly assigned to the subcategory without line items (unlike spending-by-subcategory, which includes both).",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Subcategory UUID."
+    },
+    "startDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    },
+    "endDate": {
+     "type": "string",
+     "description": "YYYY-MM-DD, inclusive."
+    }
+   },
+   "required": [
+    "id",
+    "startDate",
+    "endDate"
+   ]
+  }
+ },
+ {
+  "name": "reports_search_expense_items",
+  "title": "Search expense items",
+  "description": "q is a case-insensitive substring match against item name; an empty q matches everything. Pagination: default page=1, default pageSize=20, no upper bound enforced on pageSize.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "q": {
+     "description": "Case-insensitive substring match against item name. Empty/omitted matches everything.",
+     "type": "string"
+    },
+    "startDate": {
+     "description": "YYYY-MM-DD, inclusive.",
+     "type": "string"
+    },
+    "endDate": {
+     "description": "YYYY-MM-DD, inclusive.",
+     "type": "string"
+    },
+    "categoryId": {
+     "description": "Restrict to items whose effective category (line-item override, else expense category) matches this UUID.",
+     "type": "string"
+    },
+    "page": {
+     "description": "Page number, 1-based. Defaults to 1.",
+     "type": "string"
+    },
+    "pageSize": {
+     "description": "Results per page. Defaults to 20. No upper bound enforced.",
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "incomes_find_all",
+  "title": "List incomes",
+  "description": "Lists the caller’s incomes — combine query parameters to filter by date range, source, frequency, or employer.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "source": {
+     "description": "One of: salary, bonus, investment, rental, freelance, gift, other.",
+     "type": "string",
+     "enum": [
+      "salary",
+      "bonus",
+      "investment",
+      "rental",
+      "freelance",
+      "gift",
+      "other"
+     ]
+    },
+    "frequency": {
+     "description": "One of: one_time, weekly, biweekly, monthly, quarterly, annual.",
+     "type": "string",
+     "enum": [
+      "one_time",
+      "weekly",
+      "biweekly",
+      "monthly",
+      "quarterly",
+      "annual"
+     ]
+    },
+    "year": {
+     "description": "Calendar year, from 1900 to 3000.",
+     "type": "number"
+    },
+    "month": {
+     "description": "Calendar month, from 1 to 12.",
+     "type": "number"
+    },
+    "startDate": {
+     "description": "ISO date, inclusive.",
+     "type": "string"
+    },
+    "endDate": {
+     "description": "ISO date, inclusive.",
+     "type": "string"
+    },
+    "employer": {
+     "description": "Case-insensitive substring match.",
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "incomes_create",
+  "title": "Create an income",
+  "description": "When isRecurring=true, silently bulk-creates MANY additional Income rows (either exactly numberOfRecurrences future occurrences, or if omitted, rolls forward by frequency for up to 1 year) — but the response only returns the single originally-created record, with no indication of how many rows were actually inserted. If frequency is 'one_time' or unrecognized while isRecurring=true, zero extra occurrences are created (silent no-op).",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "source": {
+     "type": "string",
+     "enum": [
+      "salary",
+      "bonus",
+      "investment",
+      "rental",
+      "freelance",
+      "gift",
+      "other"
+     ],
+     "description": "One of: salary, bonus, investment, rental, freelance, gift, other."
+    },
+    "frequency": {
+     "type": "string",
+     "enum": [
+      "one_time",
+      "weekly",
+      "biweekly",
+      "monthly",
+      "quarterly",
+      "annual"
+     ],
+     "description": "One of: one_time, weekly, biweekly, monthly, quarterly, annual. Drives\nauto-recurrence generation on create (see controller notes)."
+    },
+    "amount": {
+     "type": "number",
+     "description": "Minimum 0.01."
+    },
+    "date": {
+     "type": "string",
+     "description": "ISO date, YYYY-MM-DD."
+    },
+    "description": {
+     "type": "string",
+     "description": "Free-text description of this income."
+    },
+    "employer": {
+     "type": "string",
+     "description": "Employer name associated with this income."
+    },
+    "isRecurring": {
+     "type": "boolean",
+     "description": "Triggers bulk-generation of future income rows on CREATE only (see POST\n/incomes notes) — has no effect on UPDATE."
+    },
+    "numberOfRecurrences": {
+     "type": "number",
+     "description": "Number of additional future occurrences to pre-create when\nisRecurring=true on CREATE. If omitted, rolls forward by frequency for\n~1 year instead. Only consulted on CREATE, not UPDATE."
+    }
+   },
+   "required": [
+    "source",
+    "frequency",
+    "amount",
+    "date"
+   ]
+  }
+ },
+ {
+  "name": "incomes_find_one",
+  "title": "Get an income",
+  "description": "Gets a single income by ID, scoped to the caller. Unlike list/create/update responses, this one populates the `attachments` array (active attachment metadata) in addition to `attachmentCount`.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Income UUID."
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "incomes_update",
+  "title": "Update an income",
+  "description": "Unlike create, updating isRecurring/numberOfRecurrences here does NOT regenerate or create future occurrences — those fields have no effect on PUT.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Income UUID."
+    },
+    "source": {
+     "type": "string",
+     "enum": [
+      "salary",
+      "bonus",
+      "investment",
+      "rental",
+      "freelance",
+      "gift",
+      "other"
+     ],
+     "description": "One of: salary, bonus, investment, rental, freelance, gift, other."
+    },
+    "frequency": {
+     "type": "string",
+     "enum": [
+      "one_time",
+      "weekly",
+      "biweekly",
+      "monthly",
+      "quarterly",
+      "annual"
+     ],
+     "description": "One of: one_time, weekly, biweekly, monthly, quarterly, annual. Drives\nauto-recurrence generation on create (see controller notes) — has no\neffect here, on UPDATE."
+    },
+    "amount": {
+     "type": "number",
+     "description": "Minimum 0.01."
+    },
+    "date": {
+     "type": "string",
+     "description": "ISO date, YYYY-MM-DD."
+    },
+    "description": {
+     "type": "string",
+     "description": "Free-text description of this income."
+    },
+    "employer": {
+     "type": "string",
+     "description": "Employer name associated with this income."
+    },
+    "isRecurring": {
+     "type": "boolean",
+     "description": "Triggers bulk-generation of future income rows on CREATE only (see POST\n/incomes notes) — has no effect on UPDATE."
+    },
+    "numberOfRecurrences": {
+     "type": "number",
+     "description": "Number of additional future occurrences to pre-create when\nisRecurring=true on CREATE. If omitted, rolls forward by frequency for\n~1 year instead. Only consulted on CREATE, not UPDATE."
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "incomes_remove",
+  "title": "Delete an income",
+  "description": "Soft-deletes the income (sets deletedAt) — the record is not physically removed.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Income UUID."
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "export_full_export",
+  "title": "Export the caller data as a ZIP archive",
+  "description": "Streams a ZIP (binary, not JSON) containing exactly three CSVs: categories.csv (name, type, color_code, icon, budget_amount, budget_period), subcategories.csv (category, name, budget_amount, budget_period), expenses.csv (date, amount, category, subcategory, description, status, source, merchant_name) — scoped to the caller's own data plus global predefined categories. No query parameters exist — this always exports everything. NOTE: an MCP/JSON-only client cannot consume a binary ZIP body meaningfully.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {}
+  }
+ },
+ {
+  "name": "tags_find_all",
+  "title": "List tags",
+  "description": "Lists all of the caller's tags.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {}
+  }
+ },
+ {
+  "name": "tags_create",
+  "title": "Create a tag",
+  "description": "Creates a tag owned by the caller. colorCode must match ^#[0-9A-Fa-f]{6}$. Name uniqueness is case-insensitive per user (409 on duplicate).",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "name": {
+     "type": "string",
+     "description": "Max 50 chars, unique per user (case-insensitive)."
+    },
+    "colorCode": {
+     "type": "string",
+     "description": "Hex color, e.g. #FF5733."
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "tags_find_one",
+  "title": "Get a tag",
+  "description": "Gets a single tag by ID. A tag ID belonging to another user returns 404 (not 403).",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Tag UUID."
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "tags_update",
+  "title": "Update a tag",
+  "description": "Updates a tag owned by the caller. The same case-insensitive duplicate check applies on rename.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Tag UUID."
+    },
+    "name": {
+     "type": "string",
+     "description": "Max 50 chars, unique per user (case-insensitive)."
+    },
+    "colorCode": {
+     "type": "string",
+     "description": "Hex color, e.g. #FF5733."
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "tags_delete",
+  "title": "Delete a tag",
+  "description": "Deletes a tag owned by the caller. Cascade-removes this tag from all expenses/expense items it was attached to.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "Tag UUID."
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ }
+]

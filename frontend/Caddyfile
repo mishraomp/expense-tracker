@@ -31,7 +31,7 @@
 	rewrite @spa_router {http.matchers.file.relative}
 	# Proxy requests to API service
 	reverse_proxy /api* {$BACKEND_URL} {
-		header_up Host {http.reverse_proxy.upstream.hostport}
+		# Keep the Host of the browser: the API compares it with the Origin
 		header_up X-Real-IP {remote_host}
 	}
 	header {
@@ -48,7 +48,7 @@
 			img-src 'self' data: https://fonts.googleapis.com https://www.w3.org https://*.gov.bc.ca https://*.tile.openstreetmap.org;
 			frame-ancestors 'self';
 			form-action 'self';
-			connect-src 'self' https://*.gov.bc.ca wss://*.gov.bc.ca {$KEYCLOAK_URL} {$BACKEND_URL};"
+			connect-src 'self' https://*.gov.bc.ca wss://*.gov.bc.ca {$BACKEND_URL};"
 		Referrer-Policy "same-origin"
 		Permissions-Policy "fullscreen=(self), camera=(), microphone=()"
 		Cross-Origin-Resource-Policy "same-origin"

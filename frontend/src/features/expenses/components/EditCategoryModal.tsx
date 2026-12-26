@@ -6,6 +6,9 @@ interface Props {
   isOpen: boolean;
   categoryId: string | null;
   onClose: () => void;
+  /** The period the page is showing budgets for. */
+  startDate?: string;
+  endDate?: string;
 }
 
 /**
@@ -28,8 +31,14 @@ function hasCustomDateRange(startDate?: string | null, endDate?: string | null):
   return !(startDate.startsWith('1970-') && endDate.startsWith('9999-'));
 }
 
-export default function EditCategoryModal({ isOpen, categoryId, onClose }: Props) {
-  const { data: categories } = useCategories();
+export default function EditCategoryModal({
+  isOpen,
+  categoryId,
+  onClose,
+  startDate,
+  endDate,
+}: Props) {
+  const { data: categories } = useCategories(startDate || undefined);
   const update = useUpdateCategory();
 
   const cat: Category | undefined = useMemo(
@@ -57,15 +66,17 @@ export default function EditCategoryModal({ isOpen, categoryId, onClose }: Props
         setBudgetPeriod((cat.budgetPeriod as 'monthly' | 'annual') || 'monthly');
 
         // Check if category has a custom date range
-        const hasCustom = hasCustomDateRange(cat.budgetStartDate, cat.budgetEndDate);
-        setUseDateRange(hasCustom);
-        if (hasCustom) {
-          setBudgetStartDate(cat.budgetStartDate || '');
-          setBudgetEndDate(cat.budgetEndDate || '');
-        } else {
-          setBudgetStartDate('');
-          setBudgetEndDate('');
-        }
+        // A new budget belongs to the period on screen, not to today's month or year
+        const range = cat.budgetAmount
+          ? hasCustomDateRange(cat.budgetStartDate, cat.budgetEndDate)
+            ? { start: cat.budgetStartDate || '', end: cat.budgetEndDate || '' }
+            : null
+          : startDate && endDate
+            ? { start: startDate, end: endDate }
+            : null;
+        setUseDateRange(!!range);
+        setBudgetStartDate(range?.start ?? '');
+        setBudgetEndDate(range?.end ?? '');
       }, 0);
     }
     if (!isOpen) {
@@ -80,7 +91,7 @@ export default function EditCategoryModal({ isOpen, categoryId, onClose }: Props
         setUseDateRange(false);
       }, 0);
     }
-  }, [isOpen, cat]);
+  }, [isOpen, cat, startDate, endDate]);
 
   if (!isOpen || !cat) return null;
 
@@ -89,7 +100,8 @@ export default function EditCategoryModal({ isOpen, categoryId, onClose }: Props
   const handleUseDateRangeToggle = (checked: boolean) => {
     setUseDateRange(checked);
     if (checked && !budgetStartDate && !budgetEndDate) {
-      const defaults = getDefaultBudgetDates();
+      const defaults =
+        startDate && endDate ? { start: startDate, end: endDate } : getDefaultBudgetDates();
       setBudgetStartDate(defaults.start);
       setBudgetEndDate(defaults.end);
     }
@@ -122,10 +134,12 @@ export default function EditCategoryModal({ isOpen, categoryId, onClose }: Props
 
     // Handle budget fields
     if (budgetAmount === '') {
-      payload.budgetAmount = null;
-      payload.budgetPeriod = null;
-      payload.budgetStartDate = null;
-      payload.budgetEndDate = null;
+      // Remove only the budget that was on screen; send nothing if there was none
+      if (cat.budgetAmount) {
+        payload.budgetAmount = null;
+        payload.budgetStartDate = cat.budgetStartDate;
+        payload.budgetEndDate = cat.budgetEndDate;
+      }
     } else {
       payload.budgetAmount = budgetAmount;
       if (useDateRange && budgetStartDate && budgetEndDate) {

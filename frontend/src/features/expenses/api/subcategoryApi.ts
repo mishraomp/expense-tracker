@@ -7,11 +7,15 @@ export const subcategoryKeys = {
   byCategory: (categoryId: string) => ['subcategories', { categoryId }] as const,
 };
 
-export const useSubcategories = (categoryId?: string) => {
+/**
+ * @param targetDate which budget each subcategory carries; the API defaults to today.
+ */
+export const useSubcategories = (categoryId?: string, targetDate?: string) => {
+  const baseKey = categoryId ? subcategoryKeys.byCategory(categoryId) : subcategoryKeys.all;
   return useQuery({
-    queryKey: categoryId ? subcategoryKeys.byCategory(categoryId) : subcategoryKeys.all,
+    queryKey: targetDate ? [...baseKey, { targetDate }] : baseKey,
     queryFn: async (): Promise<Subcategory[]> => {
-      const params = categoryId ? { categoryId } : undefined;
+      const params = { categoryId: categoryId || undefined, targetDate };
       const response = await api.get('/subcategories', { params });
       return response.data;
     },
