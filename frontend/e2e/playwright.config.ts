@@ -6,7 +6,7 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
-  workers: 1, // Run tests serially to avoid Keycloak session conflicts
+  workers: 1, // Run tests serially because they share the data of one user
   retries: process.env.CI ? 2 : 0,
   reporter: [['list'], ['html', { open: 'never', outputFolder: join('..', 'playwright-report') }]],
   use: {

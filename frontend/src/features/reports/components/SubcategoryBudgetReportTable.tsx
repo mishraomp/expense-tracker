@@ -1,5 +1,9 @@
 import type { SubcategoryBudgetReportRow } from '../types/reports.types';
 
+// Add in cents so decimal strings do not pick up floating point errors.
+const sumAmounts = (values: (string | null)[]) =>
+  (values.reduce((cents, v) => cents + Math.round(Number(v ?? 0) * 100), 0) / 100).toFixed(2);
+
 export function SubcategoryBudgetReportTable({ rows }: { rows: SubcategoryBudgetReportRow[] }) {
   return (
     <div className="table-responsive">
@@ -54,6 +58,16 @@ export function SubcategoryBudgetReportTable({ rows }: { rows: SubcategoryBudget
             </tr>
           )}
         </tbody>
+        {rows.length > 0 && (
+          <tfoot>
+            <tr className="fw-bold">
+              <td colSpan={3}>Total</td>
+              <td className="text-end">{sumAmounts(rows.map((r) => r.budgetAmount))}</td>
+              <td className="text-end">{sumAmounts(rows.map((r) => r.totalSpent))}</td>
+              <td colSpan={3} />
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

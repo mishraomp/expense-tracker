@@ -7,26 +7,25 @@ This document provides guidelines for AI agents working on the Expense Tracker p
 ## Project Overview
 
 Full-stack personal finance application with:
-- **Backend**: NestJS 12 + Prisma ORM + PostgreSQL
+- **Backend**: Rust (axum + sqlx) in `backend-rust/`, PostgreSQL 19
+- **MCP server**: Rust in `mcp-server-rust/`
 - **Frontend**: React 19 + TypeScript + TanStack (Query/Router/Table) + Bootstrap 5 + Sass
-- **Auth**: Keycloak-based JWT authentication
-- **Testing**: Vitest for both frontend and backend
+- **Auth**: Password sign-in with a session cookie, in `backend-rust/src/auth.rs`
+- **Testing**: `cargo test` for Rust, Vitest for the frontend
 - **Documentation**: Markdown files and inline code comments
-- **Dependency Management**: npm for both frontend and backend, with `package.json` files in each and latest stable versions of dependencies
+- **Dependency Management**: Cargo and npm, with latest stable versions of dependencies
 
 ---
 
 ## Technology Stack
 
-### Backend (`backend/`)
-| Technology | Version | Purpose |
-|------------|---------|---------|
-| NestJS | 12.x | Modular API framework |
-| Prisma | 7.x | ORM and database client |
-| PostgreSQL | - | Primary database |
-| Vitest | 5.x | Unit and contract tests |
-| class-validator | 0.15.x | DTO validation |
-| class-transformer | 0.5.x | DTO transformation |
+### Backend (`backend-rust/`)
+| Technology | Purpose |
+|------------|---------|
+| axum | HTTP API |
+| sqlx | Database access |
+| PostgreSQL 19 | Primary database |
+| Flyway | Migrations |
 
 ### Frontend (`frontend/`)
 | Technology | Version | Purpose |
@@ -44,9 +43,7 @@ Full-stack personal finance application with:
 ### Infrastructure
 | Technology | Purpose |
 |------------|---------|
-| Docker Compose | Service orchestration |
-| Keycloak | Identity provider |
-| GitHub Actions | CI/CD (in `.github/`) |
+| Docker Compose (Podman) | Service orchestration |
 
 ---
 
@@ -73,11 +70,11 @@ CSS utilities are centralized in `frontend/src/styles/theme.scss`. Add new utili
 **Exception**: Dynamic values that come from the database (e.g., user-defined colors) or calculated values (e.g., progress bar widths) may use inline styles.
 
 ### Backend Conventions
-- One module per domain entity (categories, expenses, incomes, etc.)
-- DTOs for all request/response payloads
-- Use `class-validator` decorators for validation
-- Controllers should be thin; business logic in services
-- Use Prisma for all database operations
+- One file per feature under `backend-rust/src/modules/`
+- Check requests with the helpers in `src/validate.rs`; reply with errors from `src/error.rs`
+- Write SQL with bound parameters, never string formatting of input
+- Update `backend-rust/openapi.json` when a route changes; the MCP server builds its tools from it
+- Run `cargo fmt` and `cargo clippy --all-targets`
 
 ### Frontend Conventions
 - Feature-based folder structure under `src/features/`
@@ -92,32 +89,18 @@ CSS utilities are centralized in `frontend/src/styles/theme.scss`. Add new utili
 
 ```
 expense-tracker/
-├── backend/
-│   ├── src/
-│   │   ├── modules/          # Domain modules (expenses, incomes, etc.)
-│   │   ├── common/           # Shared utilities, guards, decorators
-│   │   ├── prisma/           # Prisma service
-│   │   └── cron/             # Scheduled jobs
-│   ├── tests/
-│   │   ├── unit/             # Unit tests
-│   │   └── contract/         # Contract/integration tests
-│   ├── prisma/
-│   │   └── schema.prisma     # Database schema
-│   └── migrations/           # SQL migrations (V*.sql files)
+├── backend-rust/
+│   ├── src/              # main, auth, http, modules/
+│   ├── tests/            # API tests
+│   ├── migrations/       # Flyway SQL migrations (V*.sql)
+│   └── openapi.json
+├── mcp-server-rust/      # MCP server
 ├── frontend/
-│   ├── src/
-│   │   ├── components/       # Shared UI components
-│   │   ├── features/         # Feature modules (auth, expenses, reports)
-│   │   ├── services/         # API client services
-│   │   ├── stores/           # Zustand state stores
-│   │   ├── styles/           # Global SCSS (theme.scss)
-│   │   └── types/            # Shared TypeScript types
-│   └── tests/
-│       ├── unit/             # Component unit tests
-│       └── e2e/              # End-to-end tests
-├── docker/                   # Docker configurations
-├── specs/                    # Feature specifications and ADRs
-└── load-tests/               # k6 performance tests
+│   ├── src/              # components, features, services, stores, styles, types
+│   └── tests/            # unit and e2e tests
+├── docker/postgres/      # Database init and backup job
+├── specs/                # Feature specifications and ADRs
+└── load-tests/           # k6 performance tests
 ```
 
 ---
@@ -126,34 +109,30 @@ expense-tracker/
 
 | File | Purpose |
 |------|---------|
-| `backend/prisma/schema.prisma` | Database models definition |
+| `backend-rust/migrations/` | Database schema |
+| `backend-rust/openapi.json` | API description |
 | `frontend/src/styles/theme.scss` | Global CSS utilities and theme |
-| `docker-compose.yml` | Service definitions |
-| `manage-services.ps1` | PowerShell script for Docker management |
+| `compose.yml` | Service definitions |
 | `.github/agents/` | Speckit agents for automated workflows |
 
 ---
 
 ## Commands Reference
 
-### Backend
+### Backend and MCP server
 ```powershell
-cd backend
-npm install          # Install dependencies
-npm run start:dev    # Start in development mode
-npm test             # Run all tests
-npm run test:cov     # Run tests with coverage
-npm run lint         # Lint and fix
-npm run format       # Format code with Prettier
-npx prisma generate  # Regenerate Prisma client
-npx prisma migrate dev --name <name>  # Create migration
+cd backend-rust      # or mcp-server-rust
+cargo run
+cargo test           # backend tests need a test database, see backend-rust/README.md
+cargo clippy --all-targets
+cargo fmt
 ```
 
 ### Frontend
 ```powershell
 cd frontend
 npm install          # Install dependencies
-npm run dev          # Start dev server (http://localhost:5173)
+npm run dev          # Start dev server; sends /api to the Rust API on port 3000
 npm test             # Run all tests
 npm run test:cov     # Run tests with coverage
 npm run lint         # Lint and fix
@@ -161,12 +140,11 @@ npm run format       # Format code with Prettier
 npm run build        # Production build
 ```
 
-### Docker Services
+### Services
 ```powershell
-./manage-services.ps1 start   # Start Postgres + Keycloak
-./manage-services.ps1 stop    # Stop services
-./manage-services.ps1 logs    # Tail service logs
-./manage-services.ps1 status  # Check service health
+podman compose up -d postgres flyway api mcp-server
+podman compose logs -f api
+podman compose down
 ```
 
 ---
@@ -174,10 +152,8 @@ npm run build        # Production build
 ## Testing Guidelines
 
 ### Backend Tests
-- Place unit tests in `backend/tests/unit/`
-- Place contract/integration tests in `backend/tests/contract/`
-- Use `TestPrismaService` from `tests/test-prisma.service.ts` for database tests
-- Mock external services (Keycloak, file system) appropriately
+- API tests are in `backend-rust/tests/`; they need a PostgreSQL server that is only for tests
+- Google Drive is replaced by a mock server
 
 ### Frontend Tests
 - Place unit tests in `frontend/tests/unit/`
@@ -188,7 +164,7 @@ npm run build        # Production build
 ### Running Tests
 ```powershell
 # Backend
-cd backend; npm test
+cd backend-rust; cargo test
 
 # Frontend
 cd frontend; npm test
@@ -214,48 +190,52 @@ cd frontend; npm test
 
 ---
 
+## Expense Data Rules
+
+### ⚠️ CRITICAL RULE: No expense without full classification
+
+Every expense that you create, import, or edit **MUST** have all of these:
+
+1. **Category** - matches what was bought
+2. **Subcategory** - belongs to that category. A placeholder such as `Non-identified` does not count
+3. **Description** - the merchant and what was bought. Never blank
+4. **Tags** - at least one
+
+If you cannot tell what any of these should be, **ask the user before you save**. Do not guess, and do not leave a field empty "to fix later".
+
+- Look up the existing categories, subcategories, and tags first, and reuse them. Ask before you create a new one.
+- The API and the database (`V3.4.0__require_expense_classification.sql`) enforce a subcategory, a description, and a tag. Neither rejects `Non-identified`, so check that yourself.
+- Expenses that predate the rule may still be incomplete. Editing one in the app means filling the gaps; deleting it still works.
+- A subcategory in use, or the only tag on an expense, cannot be deleted.
+- Any code that writes expenses must write their tags in the **same transaction**.
+- Tools: `expenses_create` and `expenses_update` take `tagIds`; `expenses_bulk_create` takes `tagNames` and `subcategoryName`. An `add_expense` from an older desktop extension build sends no tags and is rejected.
+- `expenses_create` adds GST/PST **on top of** `amount`. If the amount already includes tax (a card or receipt total), leave `gstApplicable` and `pstApplicable` unset.
+- The rule also applies to recurring and imported entries.
+- Do not bulk-edit old expenses to meet this rule unless the user asks.
+
+---
+
 ## Database Migrations
 
-### ⚠️ CRITICAL RULE: NEVER hand-code `schema.prisma`
+1. Add `backend-rust/migrations/V<version>__<snake_case_name>.sql` (Flyway naming).
+2. Run `podman compose up -d flyway` and check `podman logs expense-tracker-flyway`.
+3. Run `cargo test` in `backend-rust/`.
 
-**MANDATORY WORKFLOW** - Always follow these steps in order:
-
-1. **Create SQL migration** in `backend/migrations/V*.sql` following Flyway naming convention
-2. **Start Docker services**: `./manage-services.ps1 start` (starts PostgreSQL with Flyway)
-3. **Verify migration executed**: Check Docker logs - Flyway auto-runs migrations on container startup
-4. **Generate schema from database**: `cd backend && npx prisma db pull` (pulls schema directly from PostgreSQL)
-5. **Regenerate Prisma client**: `npx prisma generate`
-6. **NEVER** manually edit `backend/prisma/schema.prisma` - it's auto-generated from the database
-
-### Migration Details
-- SQL migrations stored in `backend/migrations/` with version prefix (e.g., `V3.0.0__add_gst_pst_taxes.sql`)
-- Follow Flyway best practices: 
-  - Each migration file handles one logical change
-  - Use descriptive names (snake_case after version number)
-  - Include both schema changes and initial data
-  - Add indexes and constraints in same migration as table creation
-  - Create CHECK constraints for data validation
-- Flyway executes migrations automatically when PostgreSQL container starts
-- `schema.prisma` is the **read-only output** of the database state (generated via `db pull`)
-- Prisma models should match database tables exactly - discrepancies indicate schema drift
+- Never edit a migration that has run; add a new one.
+- One logical change per file, with its indexes and CHECK constraints.
 
 ---
 
 ## Environment Variables
 
-### Backend
-- `DATABASE_URL` - Prisma connection string
-- `KEYCLOAK_URL` - Keycloak base URL
-- `KEYCLOAK_REALM` - Realm name
-- `KEYCLOAK_CLIENT_ID` - Client ID
-- `KEYCLOAK_CLIENT_SECRET` - Client secret (if confidential)
+### Backend (`backend-rust/.env`)
+- `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DATABASE` - database
+- `COOKIE_SECURE` - `true` limits the session cookie to HTTPS
+- `MCP_LOCAL_BYPASS_SECRET`, `MCP_LOCAL_BYPASS_USER_EMAIL` - local access for the MCP server
 - `PORT` - Server port
 
 ### Frontend (Vite)
-- `VITE_API_BASE_URL` - Backend API URL
-- `VITE_KEYCLOAK_URL` - Keycloak URL
-- `VITE_KEYCLOAK_REALM` - Realm name
-- `VITE_KEYCLOAK_CLIENT_ID` - Client ID
+- `VITE_API_URL` - API address, `/api/v1` by default
 
 ---
 
@@ -281,11 +261,9 @@ cd frontend; npm test
 ## Common Patterns
 
 ### Adding a New Backend Endpoint
-1. Create/update DTO in `modules/<module>/dto/`
-2. Add service method in `modules/<module>/<module>.service.ts`
-3. Add controller route in `modules/<module>/<module>.controller.ts`
-4. Add unit test in `tests/unit/<module>/`
-5. Update Swagger decorators for API documentation
+1. Add the handler and its route in `backend-rust/src/modules/<feature>.rs`
+2. Add a test in `backend-rust/tests/api/`
+3. Update `backend-rust/openapi.json` and the MCP tool fixtures
 
 ### Adding a New Frontend Feature
 1. Create feature folder under `src/features/<feature>/`
@@ -305,24 +283,16 @@ cd frontend; npm test
 
 ## Troubleshooting
 
-### Prisma Issues
-```powershell
-cd backend
-npx prisma generate  # Regenerate client
-npx prisma db push   # Push schema to DB (dev only)
-```
-
 ### Port Conflicts
-- Backend: 3000
-- Frontend: 5173
+- API and web app: 3000
+- Frontend dev server: 5173
 - PostgreSQL: 5432
-- Keycloak: 8080
+- MCP server: 3400
 
 ### Docker Issues
 ```powershell
-./manage-services.ps1 stop
-docker compose down -v  # Remove volumes
-./manage-services.ps1 start
+podman compose down
+podman compose up -d postgres flyway api mcp-server
 ```
 
 ---

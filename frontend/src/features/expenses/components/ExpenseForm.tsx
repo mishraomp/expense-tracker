@@ -44,7 +44,10 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
     },
   });
 
+  register('subcategoryId', { required: 'Subcategory is required' });
+
   const createExpense = useCreateExpense();
+  const previousCategoryIdRef = useRef<string | undefined>(undefined);
   const updateExpense = useUpdateExpense();
   const { data: categories, isLoading: categoriesLoading } = useCategories();
 
@@ -60,6 +63,7 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
   const [showAttachmentsPanel, setShowAttachmentsPanel] = useState(false); // Always collapsed by default
   const [items, setItems] = useState<CreateExpenseItemInput[]>([]);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [tagsMissing, setTagsMissing] = useState(false);
   const [savedExpenseId, setSavedExpenseId] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<
     Array<{
@@ -120,6 +124,8 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
           ? Math.max(serverTotal - serverTax, 0)
           : serverTotal;
 
+      previousCategoryIdRef.current = expense.categoryId;
+      setTagsMissing(false);
       reset({
         amount: serverSubtotal,
         date: expense.date,
@@ -167,7 +173,6 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
   }, [expense, hasLineItems]);
 
   const selectedCategoryId = watch('categoryId');
-  const previousCategoryIdRef = useRef<string | undefined>(undefined);
 
   // Clear subcategory only when category changes (not on initial load/edit)
   useEffect(() => {
@@ -181,6 +186,10 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
   }, [selectedCategoryId, setValue]);
 
   const onSubmit = async (data: CreateExpenseInput) => {
+    if (selectedTagIds.length === 0) {
+      setTagsMissing(true);
+      return;
+    }
     setIsSubmitting(true);
     try {
       if (isEditMode) {
@@ -196,7 +205,7 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
           recurrenceFrequency: isRecurring ? data.recurrenceFrequency : undefined,
           numberOfRecurrences: isRecurring ? data.numberOfRecurrences : undefined,
           items: items.length > 0 ? items : undefined,
-          tagIds: selectedTagIds.length > 0 ? selectedTagIds : undefined,
+          tagIds: selectedTagIds,
         };
         const result = await createExpense.mutateAsync(submitData);
         setSavedExpenseId(result.id); // Show upload section after successful create
@@ -218,6 +227,7 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
     setItems([]);
     setShowItems(false);
     setSelectedTagIds([]);
+    setTagsMissing(false);
     onCancel?.();
   };
 
@@ -261,7 +271,7 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
     <div className="card">
       <div className="card-body p-2">
         <h6 className="card-title mb-2">{isEditMode ? 'Edit Expense' : 'Add New Expense'}</h6>
-        <form onSubmit={handleSubmit(onSubmit)}>
+        <form onSubmit={handleSubmit(onSubmit, () => setTagsMissing(selectedTagIds.length === 0))}>
           <div className="row g-2">
             <div className="col-md-6">
               <label htmlFor="amount" className="form-label small mb-1">
@@ -343,31 +353,53 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
               <SubcategorySelector
                 categoryId={selectedCategoryId}
                 value={watch('subcategoryId') || ''}
-                onChange={(val) => setValue('subcategoryId', val || undefined)}
+                onChange={(val) =>
+                  setValue('subcategoryId', val || undefined, {
+                    shouldValidate: !!errors.subcategoryId,
+                  })
+                }
                 disabled={categoriesLoading}
+                label="Subcategory *"
+                placeholder="Select a subcategory"
               />
+              {errors.subcategoryId && (
+                <div className="invalid-feedback d-block" role="alert">
+                  {errors.subcategoryId.message}
+                </div>
+              )}
             </div>
 
             <div className="col-12">
               <label htmlFor="description" className="form-label small mb-1">
-                Description
+                Description <span className="text-danger">*</span>
               </label>
               <textarea
-                className="form-control"
+                className={`form-control ${errors.description ? 'is-invalid' : ''}`}
                 id="description"
                 rows={2}
-                placeholder="Optional notes about this expense"
+                placeholder="Merchant and what was bought"
                 aria-label="Expense description"
+                aria-required="true"
                 maxLength={500}
-                {...register('description')}
+                {...register('description', {
+                  required: 'Description is required',
+                  pattern: { value: /\S/, message: 'Description is required' },
+                })}
               />
+              {errors.description && (
+                <div className="invalid-feedback d-block" role="alert">
+                  {errors.description.message}
+                </div>
+              )}
               <div className="form-text small" aria-live="polite">
                 {descriptionLength} / 500 characters
               </div>
             </div>
 
             <div className="col-12">
-              <label className="form-label small mb-1">Tags</label>
+              <label className="form-label small mb-1">
+                Tags <span className="text-danger">*</span>
+              </label>
               <TagSelector
                 tags={tags}
                 selectedTagIds={selectedTagIds}
@@ -384,6 +416,11 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
                 disabled={isSubmitting}
                 isLoading={tagsLoading || createTag.isPending}
               />
+              {tagsMissing && selectedTagIds.length === 0 && (
+                <div className="invalid-feedback d-block" role="alert">
+                  At least one tag is required
+                </div>
+              )}
             </div>
 
             {/* Tax Applicability Section */}
@@ -684,10 +721,16 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
                 getOrCreateRecordId={async () => {
                   // Attempt to create the expense if not yet saved using current form values
                   const values = getValues();
-                  if (!values.amount || !values.date || !values.categoryId) {
-                    throw new Error(
-                      'Fill required fields (amount, date, category) before adding attachments',
-                    );
+                  if (
+                    !savedExpenseId &&
+                    (!values.amount ||
+                      !values.date ||
+                      !values.categoryId ||
+                      !values.subcategoryId ||
+                      !values.description?.trim() ||
+                      selectedTagIds.length === 0)
+                  ) {
+                    throw new Error('Fill in all required fields before adding attachments');
                   }
                   if (!savedExpenseId) {
                     const submitData = {
@@ -695,6 +738,7 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
                       recurring: isRecurring,
                       recurrenceFrequency: isRecurring ? values.recurrenceFrequency : undefined,
                       numberOfRecurrences: isRecurring ? values.numberOfRecurrences : undefined,
+                      tagIds: selectedTagIds,
                     } as CreateExpenseInput;
                     const result = await createExpense.mutateAsync(submitData);
                     setSavedExpenseId(result.id);

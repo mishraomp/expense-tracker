@@ -30,8 +30,9 @@ export default function SubcategorySelector({
 
   useEffect(() => {
     // If category changes, and current value is not in list, clear it
-    if (!categoryId) return;
-    if (!subcategories || subcategories.length === 0) {
+    // Wait for the list: clearing while it loads would drop the saved value.
+    if (!categoryId || !subcategories) return;
+    if (subcategories.length === 0) {
       if (value) onChange('');
       return;
     }

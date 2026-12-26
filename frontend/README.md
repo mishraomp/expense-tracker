@@ -28,12 +28,11 @@ E2E tests use [Playwright](https://playwright.dev/) and live in `frontend/e2e/`.
 
 ### Prerequisites
 
-1. **Backend + Keycloak running** — from project root:
+1. **API running** — from project root:
    ```powershell
-   ./manage-services.ps1 start
-   cd backend && npm run start:dev
+   podman compose up -d postgres flyway api
    ```
-2. **Test user** — `e2etestuser` / `Password` (or set via env vars).
+2. **Test user** — add one with `create-user` (see `backend-rust/README.md`), then set the variables below.
 
 ### Install Browsers
 
@@ -59,8 +58,8 @@ npm run e2e:ci
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `E2E_BASE_URL` | `http://localhost:3000` | Backend URL |
-| `E2E_USERNAME` | `e2etestuser` | Keycloak test user |
-| `E2E_PASSWORD` | `Password` | Keycloak test password |
+| `E2E_USERNAME` | none | Email of the test user (`create-user` in `backend-rust/README.md`) |
+| `E2E_PASSWORD` | none | Password of the test user |
 
 Example (PowerShell):
 ```powershell
@@ -76,7 +75,7 @@ frontend/e2e/
 ├── playwright.config.ts    # Playwright configuration
 └── tests/
     ├── helpers/
-    │   ├── auth.ts         # Login helper (Keycloak)
+    │   ├── auth.ts         # Login helper
     │   └── fixtures.ts     # Test data helpers (CRUD)
     ├── login.spec.ts       # P1: Login & navigation
     ├── crud.spec.ts        # P2: Expense CRUD

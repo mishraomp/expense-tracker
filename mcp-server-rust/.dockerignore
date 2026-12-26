@@ -1,0 +1,7 @@
+target
+.env
+tests
+parity
+bin
+*.mcpb
+staging

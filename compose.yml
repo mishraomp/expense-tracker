@@ -1,10 +1,15 @@
 x-podman:
   in_pod: true
+  # keep label protects pod/containers/volume from WeeklyDevCleanup (prune --filter label!=keep)
+  pod_args: ["--infra=false", "--share=", "--label", "keep=true"]
 
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19
     container_name: expense-tracker-db
+    mem_limit: 200m
+    labels:
+      keep: "true"
     environment:
       POSTGRES_DB: ${DB_NAME:-postgres}
       POSTGRES_USER: ${DB_USER:-postgres}
@@ -12,7 +17,7 @@ services:
     ports:
       - "${DB_PORT:-5432}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql
+      - postgres19_data:/var/lib/postgresql
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
@@ -23,9 +28,11 @@ services:
   flyway:
     image: flyway/flyway:11-alpine
     container_name: expense-tracker-flyway
+    labels:
+      keep: "true"
     command: migrate
     volumes:
-      - ./backend/migrations:/flyway/sql
+      - ./backend-rust/migrations:/flyway/sql
     environment:
       FLYWAY_URL: jdbc:postgresql://postgres:5432/expense_tracker
       FLYWAY_USER: ${DB_USER:-postgres}
@@ -34,64 +41,34 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.7.4
-    container_name: expense-tracker-keycloak
-    env_file:
-      - .env
-    environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
-      KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
-      KC_DB_USERNAME: postgres
-      KC_DB_PASSWORD: postgres
-      KC_HOSTNAME: http://localhost:8080
-      KC_HOSTNAME_STRICT: "false"
-      KC_HOSTNAME_STRICT_HTTPS: "false"
-      KC_HTTP_ENABLED: "true"
-    command: start-dev --import-realm
-    ports:
-      - "8080:8080"
-    volumes:
-      - ./docker/keycloak/export:/opt/keycloak/data/import
-    depends_on:
-      postgres:
-        condition: service_healthy
-
-  keycloak-config:
-    image: curlimages/curl:latest
-    container_name: expense-tracker-keycloak-config
-    env_file:
-      - .env
-    volumes:
-      - ./docker/keycloak/configure-idps.sh:/configure-idps.sh:ro
-    command: sh /configure-idps.sh
-    depends_on:
-      keycloak:
-        condition: service_started
+  # Rust API. It also serves the built frontend and has its own sign-in. To set the password:
+  #   docker exec -it expense-tracker-api /app/expense-tracker-api set-password
   api:
+    image: expense-tracker-api-rust
     build:
-      context: ./backend
+      context: ./backend-rust
+      additional_contexts:
+        frontend: ./frontend
+      args:
+        VITE_API_URL: /api/v1
     container_name: expense-tracker-api
+    mem_limit: 100m
+    restart: on-failure # start again after a crash or when the memory limit is hit
+    labels:
+      keep: "true"
     env_file:
-      - ./backend/.env
+      - ./backend-rust/.env
     environment:
-      NODE_ENV: ${NODE_ENV:-development}
+      # production makes the API serve the frontend
+      NODE_ENV: production
       PORT: ${API_PORT:-3000}
-      DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-expense_tracker}?schema=public
-      KEYCLOAK_URL: http://localhost:8080
-      JWT_SECRET: ${JWT_SECRET:-defaultsecret}
-      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
-      PLAID_CLIENT_ID: ${PLAID_CLIENT_ID:-default}
-      PLAID_SECRET: ${PLAID_SECRET:-default}
-      PLAID_ENV: ${PLAID_ENV:-sandbox}
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DATABASE: ${DB_NAME:-expense_tracker}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
     ports:
       - "${API_PORT:-3000}:3000"
-    volumes:
-      - ./backend/src:/app/src
-      - ./backend/prisma:/app/prisma
     extra_hosts:
       - "localhost:host-gateway"
     depends_on:
@@ -100,64 +77,53 @@ services:
       flyway:
         condition: service_completed_successfully
     healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          'node -e "require(''http'').get(''http://localhost:3000/health'',r=>process.exit(r.statusCode===200?0:1)).on(''error'',()=>process.exit(1))"',
-        ]
+      test: ["CMD", "/app/expense-tracker-api", "healthcheck"] # distroless image has no /bin/sh, so CMD-SHELL cannot work
       interval: 30s
       timeout: 10s
       retries: 3
 
+  # Not needed in normal use, because the API serves the frontend: docker compose --profile dev up -d --build frontend
+  # For live reload use `npm run dev` in frontend/ instead.
   frontend:
+    profiles: ["dev"]
     build:
       context: ./frontend
       args:
         VITE_API_URL: /api/v1
     container_name: expense-tracker-frontend
+    labels:
+      keep: "true"
     environment:
       BACKEND_URL: http://api:3000
-      KEYCLOAK_URL: http://localhost:8080
     ports:
-      - "${FRONTEND_PORT:-5173}:3000"
+      - "${FRONTEND_DEV_PORT:-5174}:3000"
     depends_on:
       - api
 
   mcp-server:
+    image: expense-tracker-mcp-server-rust
     build:
-      context: ./mcp-server
+      context: ./mcp-server-rust
     container_name: expense-tracker-mcp-server
+    mem_limit: 50m
+    labels:
+      keep: "true"
     env_file:
-      - ./mcp-server/.env
+      - ./mcp-server-rust/.env
     environment:
       EXPENSE_API_BASE_URL: http://api:3000/api/v1
       MCP_HTTP_HOST: 0.0.0.0
     ports:
       - "3400:3400"
-    volumes:
-      - ./mcp-server/src:/app/src
     depends_on:
       - api
-  metabase:
-    image: metabase/metabase:v0.56.x
-    container_name: expense-tracker-metabase
-    environment:
-      MB_DB_TYPE: postgres
-      MB_DB_DBNAME: metabase
-      MB_DB_PORT: 5432
-      MB_DB_USER: ${DB_USER:-postgres}
-      MB_DB_PASS: ${DB_PASSWORD:-postgres}
-      MB_DB_HOST: postgres
-    ports:
-      - "3001:3000"
-    depends_on:
-      postgres:
-        condition: service_healthy
   pg-backup: # for backup on demand and restoration IT IS NEEDED
     build:
       context: ./docker/postgres/backup
     image: expense-tracker-pg-backup:latest
     container_name: expense-tracker-pg-backup
+    labels:
+      keep: "true"
     environment:
       POSTGRES_DB: ${DB_NAME:-expense_tracker}
       POSTGRES_USER: ${DB_USER:-postgres}
@@ -176,6 +142,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    restart: unless-stopped
+    restart: "no" # one-shot job image (entrypoint = backup.sh); a restart policy re-runs the backup in a loop
 volumes:
-  postgres_data:
+  postgres19_data:
+    labels:
+      keep: "true"

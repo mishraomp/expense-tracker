@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useCategories, useDeleteCategory } from '../api/categoryApi';
+import { useSubcategories } from '../api/subcategoryApi';
 import type { Category } from '../types/expense.types';
 import CreateCategoryModal from './CreateCategoryModal';
 import EditCategoryModal from './EditCategoryModal';
@@ -15,6 +16,9 @@ function getDefaultDateRange() {
   };
 }
 
+const formatAmount = (amount: number) =>
+  amount.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export default function CategoryList() {
   const defaults = getDefaultDateRange();
   const [startDate, setStartDate] = useState(defaults.startDate);
@@ -25,6 +29,7 @@ export default function CategoryList() {
 
   const { data: categories, isLoading, error } = useCategories(targetDate);
   const del = useDeleteCategory();
+  const { data: allSubcategories } = useSubcategories(undefined, targetDate);
   const [isOpen, setOpen] = useState(false);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
@@ -66,6 +71,25 @@ export default function CategoryList() {
   const filteredCategories = filterByDateRange(categories || []);
   const custom = filteredCategories.filter((c) => c.type === 'custom');
   const predefined = filteredCategories.filter((c) => c.type === 'predefined');
+
+  const subcategoryTotal = (categoryId: string) =>
+    (allSubcategories || [])
+      .filter((sub) => sub.categoryId === categoryId)
+      .reduce((sum, sub) => sum + Number(sub.budgetAmount || 0), 0);
+
+  const renderSubcategoryTotal = (categoryId: string) => {
+    const total = subcategoryTotal(categoryId);
+    if (!total) return null;
+    return (
+      <span className="text-muted small ms-4">{`Subcategory budgets: $${formatAmount(total)}`}</span>
+    );
+  };
+
+  // A category's own budget covers its subcategories, so count the larger of the two
+  const totalBudgeted = filteredCategories.reduce(
+    (sum, cat) => sum + Math.max(Number(cat.budgetAmount || 0), subcategoryTotal(cat.id)),
+    0,
+  );
 
   const onDelete = async (cat: Category) => {
     if (!confirm(`Delete category "${cat.name}"?`)) return;
@@ -178,6 +202,12 @@ export default function CategoryList() {
           </div>
         )}
         {error && <div className="alert alert-danger">Failed to load categories</div>}
+        {!isLoading && !error && allSubcategories && (
+          <div className="d-flex flex-wrap align-items-baseline gap-2 mb-3">
+            <span className="fs-5 fw-semibold">{`Total budgeted: $${formatAmount(totalBudgeted)}`}</span>
+            <span className="text-muted small">budgets active on {targetDate ?? 'today'}</span>
+          </div>
+        )}
         {!isLoading && !error && (
           <div className="row g-4">
             <div className="col-md-6">
@@ -204,6 +234,7 @@ export default function CategoryList() {
                             Budget: ${c.budgetAmount} ( ${c.budgetStartDate} - ${c.budgetEndDate} )
                           </span>
                         )}
+                        {renderSubcategoryTotal(c.id)}
                       </div>
                       <div className="d-flex flex-wrap gap-2 align-items-center ms-auto">
                         <span className="badge bg-secondary">predefined</span>
@@ -226,7 +257,9 @@ export default function CategoryList() {
                         </div>
                       </div>
                     </div>
-                    {expandedCategory === c.id && <SubcategoryManager category={c} />}
+                    {expandedCategory === c.id && (
+                      <SubcategoryManager category={c} startDate={startDate} endDate={endDate} />
+                    )}
                   </li>
                 ))}
                 {predefined.length === 0 && <li className="list-group-item text-muted">None</li>}
@@ -256,6 +289,7 @@ export default function CategoryList() {
                             Budget: ${c.budgetAmount} ( ${c.budgetStartDate} - ${c.budgetEndDate} )
                           </span>
                         )}
+                        {renderSubcategoryTotal(c.id)}
                       </div>
                       <div className="btn-group btn-group-sm ms-auto">
                         <button
@@ -274,7 +308,9 @@ export default function CategoryList() {
                         </button>
                       </div>
                     </div>
-                    {expandedCategory === c.id && <SubcategoryManager category={c} />}
+                    {expandedCategory === c.id && (
+                      <SubcategoryManager category={c} startDate={startDate} endDate={endDate} />
+                    )}
                   </li>
                 ))}
                 {custom.length === 0 && (
@@ -286,7 +322,13 @@ export default function CategoryList() {
         )}
       </div>
       <CreateCategoryModal isOpen={isOpen} onClose={() => setOpen(false)} />
-      <EditCategoryModal isOpen={!!editId} categoryId={editId} onClose={() => setEditId(null)} />
+      <EditCategoryModal
+        isOpen={!!editId}
+        categoryId={editId}
+        onClose={() => setEditId(null)}
+        startDate={startDate}
+        endDate={endDate}
+      />
     </div>
   );
 }

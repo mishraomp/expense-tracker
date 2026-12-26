@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { loginViaKeycloak } from './helpers/auth';
+import { signIn } from './helpers/auth';
 
 test.describe('Authentication and basic navigation', () => {
   test.beforeEach(async ({ page }) => {
-    await loginViaKeycloak(page);
+    await signIn(page);
   });
 
   test('login and view Expenses table with expected columns', async ({ page }) => {

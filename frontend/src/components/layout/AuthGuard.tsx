@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
+import { SignInPage } from '@/features/auth/SignInPage';
 import { useAuthStore } from '@/stores/auth';
 
 interface AuthGuardProps {
@@ -7,14 +8,7 @@ interface AuthGuardProps {
 }
 
 export function AuthGuard({ children, requiredRoles }: AuthGuardProps) {
-  const { isInitialized, isAuthenticated, isLoading, hasRole, login } = useAuthStore();
-
-  useEffect(() => {
-    // If not authenticated and initialization is complete, trigger login
-    if (isInitialized && !isAuthenticated && !isLoading) {
-      login();
-    }
-  }, [isInitialized, isAuthenticated, isLoading, login]);
+  const { isInitialized, isAuthenticated, isLoading, hasRole } = useAuthStore();
 
   // Show loading while initializing
   if (!isInitialized || isLoading) {
@@ -27,18 +21,8 @@ export function AuthGuard({ children, requiredRoles }: AuthGuardProps) {
     );
   }
 
-  // Show loading if not authenticated (will trigger login)
   if (!isAuthenticated) {
-    return (
-      <div className="d-flex justify-content-center align-items-center min-vh-100">
-        <div className="text-center">
-          <div className="spinner-border text-primary mb-3" role="status">
-            <span className="visually-hidden">Redirecting to login...</span>
-          </div>
-          <p className="text-muted">Redirecting to login...</p>
-        </div>
-      </div>
-    );
+    return <SignInPage />;
   }
 
   // Check role-based access if roles are specified

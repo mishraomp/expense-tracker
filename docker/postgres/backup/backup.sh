@@ -15,7 +15,7 @@ BACKUP_DIR=${BACKUP_DIR:-/backup}
 DATE=$(date +%F)
 
 usage() {
-  echo "Postgres backup/restore utility (whole-cluster: expense_tracker + keycloak + metabase)"
+  echo "Postgres backup/restore utility (whole cluster: every database)"
   echo "Usage (backup):   docker compose run --rm pg-backup"
   echo "Usage (restore):  docker compose run --rm pg-backup --restore --date=YYYY-MM-DD --yes"
   echo "  Restore pulls the backup from Google Drive automatically if it isn't present locally."
@@ -57,7 +57,7 @@ if [ "$RESTORE_MODE" = true ]; then
   fi
 
   if [ "$CONFIRM" != true ]; then
-    echo "This will REPLACE all three databases (expense_tracker, keycloak, metabase) with the contents of:"
+    echo "This will REPLACE every database in the backup with the contents of:"
     echo "  $FILE"
     echo "Re-run with --yes to confirm."
     exit 1

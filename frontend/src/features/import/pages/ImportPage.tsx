@@ -81,7 +81,7 @@ export function ImportPage() {
       setIsFullImporting(true);
       const summary = await uploadFullDatasetZip(file);
       alert(
-        `Import complete\nCategories created: ${summary.categoriesCreated}\nCategories updated: ${summary.categoriesUpdated}\nSubcategories upserted: ${summary.subcategoriesUpserted}\nExpenses created: ${summary.expensesCreated}`,
+        `Import complete\nCategories created: ${summary.categoriesCreated}\nCategories updated: ${summary.categoriesUpdated}\nSubcategories upserted: ${summary.subcategoriesUpserted}\nExpenses created: ${summary.expensesCreated}\nExpenses skipped (missing subcategory, description or tags): ${summary.expensesSkipped}`,
       );
     } catch {
       alert('Full dataset import failed.');

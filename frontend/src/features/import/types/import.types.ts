@@ -48,4 +48,5 @@ export interface FullImportSummary {
   categoriesUpdated: number;
   subcategoriesUpserted: number;
   expensesCreated: number;
+  expensesSkipped: number;
 }

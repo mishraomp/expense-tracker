@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginViaKeycloak } from './helpers/auth';
+import { signIn } from './helpers/auth';
 import {
   createExpense,
   editExpense,
@@ -12,13 +12,13 @@ test.describe('Expenses CRUD', () => {
   // Clean up any leftover E2E test expenses before running tests
   test.beforeAll(async ({ browser }) => {
     const page = await browser.newPage();
-    await loginViaKeycloak(page);
+    await signIn(page);
     await cleanupTestExpenses(page);
     await page.close();
   });
 
   test.beforeEach(async ({ page }) => {
-    await loginViaKeycloak(page);
+    await signIn(page);
   });
 
   test('create a new expense', async ({ page }) => {

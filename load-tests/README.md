@@ -170,7 +170,7 @@ The nightly workflow (`.github/workflows/k6-nightly.yml`) runs k6 tests on sched
 
 ### Slow Response Times
 
-- Check database query performance: Enable Prisma query logging
+- Check database query performance: Turn on query logging in PostgreSQL
 - Profile slow endpoints: Use backend logging interceptor
 - Analyze database indices: Run `EXPLAIN ANALYZE` on slow queries
 

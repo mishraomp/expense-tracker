@@ -34,6 +34,6 @@ const renderApp = () => {
 
 // Initialize authentication
 const authStore = useAuthStore.getState();
-authStore.initKeycloak().then(() => {
+authStore.init().then(() => {
   renderApp();
 });
