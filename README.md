@@ -66,7 +66,7 @@ expense-tracker/
 ---
 ## 4. Tech Stack
 - Backend: Rust, axum, sqlx, PostgreSQL 19, Flyway
-- Frontend: React 19, TypeScript, Vite, TanStack Query/Table/Router, React Hook Form, Bootstrap 5, Sass, D3
+- Frontend: React 19, TypeScript, Vite, TanStack Query/Table/Router, React Hook Form, Bootstrap 5, Sass, Chart.js
 - Dev Tools: Podman or Docker Compose
 
 ---
@@ -182,7 +182,7 @@ Notes: Recurring expenses are implemented by generating multiple expense rows at
 Implemented:
 - Yearly / Monthly Income vs Expense bar chart
 - Click a month to drill-down into a subcategory pie chart
-- D3 charts include accessible semantics (`<title>` and `<desc>`)
+- Charts have an `aria-label`; anything clickable on a chart also has a button
 
 ---
 ## 12. Import & Export
@@ -207,7 +207,7 @@ The API tests need their own PostgreSQL server, see `backend-rust/README.md`.
 ## 15. Performance & Notes
 - Memoize table columns; TanStack Table recommended patterns are used
 - The Expense table supports multi-column sorting (primary: amount desc, secondary: date desc) and server-side pagination to scale lists
-- D3 charts use `viewBox` for responsive scaling
+- Charts resize with their container
 
 ---
 ## 16. Roadmap / Ideas
