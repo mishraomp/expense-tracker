@@ -1,5 +1,5 @@
 # Build the frontend. "frontend" is a second build context, set in compose.yml.
-FROM node:24-slim AS static
+FROM node:26-slim AS static
 WORKDIR /app
 ARG VITE_API_URL=/api/v1
 ENV VITE_API_URL=$VITE_API_URL

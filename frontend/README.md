@@ -37,7 +37,7 @@ All commands are for PowerShell, from the project root unless noted.
    podman run -d --rm --name expense-e2e-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=expense_e2e -p 127.0.0.1:55433:5432 postgres:19
    Start-Sleep 10
    podman exec expense-e2e-db psql -U postgres -d expense_e2e -c 'CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\"'
-   podman run --rm --network container:expense-e2e-db -v "${PWD}/backend-rust/migrations:/flyway/sql:ro" flyway/flyway:11-alpine "-url=jdbc:postgresql://localhost:5432/expense_e2e" "-user=postgres" "-password=postgres" migrate
+   podman run --rm --network container:expense-e2e-db -v "${PWD}/backend-rust/migrations:/flyway/sql:ro" flyway/flyway:13.15-alpine "-url=jdbc:postgresql://localhost:5432/expense_e2e" "-user=postgres" "-password=postgres" migrate
    ```
 2. **Build the web app and the API:**
    ```powershell
