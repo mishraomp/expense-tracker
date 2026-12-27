@@ -14,7 +14,7 @@ This folder contains k6 scripts to benchmark the application. These are intended
 ### Docker Run (Windows PowerShell)
 
 ```powershell
-docker run -it --network host -e BASE_URL=http://localhost:3000 -v "${PWD}/load-tests:/load-tests" loadimpact/k6:0.43.0 run /load-tests/reports.js
+docker run -it --network host -e BASE_URL=http://localhost:3000 -v "${PWD}/load-tests:/load-tests" grafana/k6:2.4.0 run /load-tests/reports.js
 ```
 
 ### Docker Run with PowerShell Helper
@@ -38,7 +38,7 @@ To save k6 results for comparison:
 k6 run --env BASE_URL=http://localhost:3000 --out json=results/baseline-$(Get-Date -Format 'yyyyMMdd-HHmmss').json load-tests/reports.js
 
 # Docker with JSON output
-docker run -it --network host -e BASE_URL=http://localhost:3000 -v "${PWD}/load-tests:/load-tests" loadimpact/k6:0.43.0 run --out json=/load-tests/results/baseline-$(Get-Date -Format 'yyyyMMdd-HHmmss').json /load-tests/reports.js
+docker run -it --network host -e BASE_URL=http://localhost:3000 -v "${PWD}/load-tests:/load-tests" grafana/k6:2.4.0 run --out json=/load-tests/results/baseline-$(Get-Date -Format 'yyyyMMdd-HHmmss').json /load-tests/reports.js
 ```
 
 ## Available Scripts
