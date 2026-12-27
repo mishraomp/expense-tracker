@@ -1,3 +1,7 @@
+import { Button } from '@astryxdesign/core/Button';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { AppDialog } from '@/components/ui/AppDialog';
 import { useEffect, useMemo, useState } from 'react';
 import { useCategories, useUpdateCategory } from '../api/categoryApi';
 import type { Category } from '../types/expense.types';
@@ -45,6 +49,7 @@ export default function EditCategoryModal({ isOpen, categoryId, onClose }: Props
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!name.trim()) return;
     if (!categoryId) return;
 
     const payload: { name?: string; colorCode?: string; icon?: string } = isPredefined
@@ -63,73 +68,29 @@ export default function EditCategoryModal({ isOpen, categoryId, onClose }: Props
   };
 
   return (
-    <div
-      className="modal d-block"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="editCategoryLabel"
-    >
-      <div className="modal-dialog">
-        <div className="modal-content">
-          <div className="modal-header">
-            <h5 className="modal-title" id="editCategoryLabel">
-              Edit Category
-            </h5>
-            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
-          </div>
-          <form onSubmit={handleSubmit}>
-            <div className="modal-body">
-              <div className="mb-3">
-                <label htmlFor="catName" className="form-label">
-                  Name
-                </label>
-                <input
-                  id="catName"
-                  className="form-control"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  maxLength={100}
-                  disabled={isPredefined}
-                />
-              </div>
-              <div className="mb-3">
-                <label htmlFor="catColor" className="form-label">
-                  Color (hex)
-                </label>
-                <input
-                  id="catColor"
-                  className="form-control"
-                  placeholder="#RRGGBB"
-                  value={colorCode}
-                  onChange={(e) => setColorCode(e.target.value)}
-                  disabled={false}
-                />
-              </div>
-              <div className="mb-3">
-                <label htmlFor="catIcon" className="form-label">
-                  Icon
-                </label>
-                <input
-                  id="catIcon"
-                  className="form-control"
-                  value={icon}
-                  onChange={(e) => setIcon(e.target.value)}
-                  disabled={isPredefined}
-                />
-              </div>
-            </div>
-            <div className="modal-footer">
-              <button type="button" className="btn btn-outline-secondary" onClick={onClose}>
-                Cancel
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={update.isPending}>
-                Save
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+    <AppDialog isOpen onClose={onClose} title="Edit Category" width="28rem">
+      <form onSubmit={handleSubmit}>
+        <VStack gap={4}>
+          <TextInput
+            label="Name"
+            isRequired
+            value={name}
+            onChange={(value) => setName(value.slice(0, 100))}
+            isDisabled={isPredefined}
+          />
+          <TextInput
+            label="Color (hex)"
+            placeholder="#RRGGBB"
+            value={colorCode}
+            onChange={setColorCode}
+          />
+          <TextInput label="Icon" value={icon} onChange={setIcon} isDisabled={isPredefined} />
+          <HStack justify="end" gap={2}>
+            <Button label="Cancel" variant="secondary" onClick={onClose} />
+            <Button label="Save" type="submit" variant="primary" isDisabled={update.isPending} />
+          </HStack>
+        </VStack>
+      </form>
+    </AppDialog>
   );
 }

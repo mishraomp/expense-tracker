@@ -1,3 +1,13 @@
+import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { Grid } from '@astryxdesign/core/Grid';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Spinner } from '@astryxdesign/core/Spinner';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Text } from '@astryxdesign/core/Text';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useState } from 'react';
 import { useCategories, useDeleteCategory } from '../api/categoryApi';
 import type { Category } from '../types/expense.types';
@@ -20,117 +30,75 @@ export default function CategoryList() {
     await del.mutateAsync(cat.id);
   };
 
+  const toggle = (id: string) => setExpandedCategory(expandedCategory === id ? null : id);
+
+  const renderCategory = (c: Category) => {
+    const isPredefined = c.type === 'predefined';
+    return (
+      <Card key={c.id}>
+        <VStack gap={2}>
+          <HStack justify="between" vAlign="center" wrap="wrap" gap={2}>
+            <HStack gap={2} vAlign="center" className="name-row">
+              <span className="color-dot" style={{ backgroundColor: c.colorCode || '#ccc' }} />
+              <Text weight="semibold">{c.name}</Text>
+              {isPredefined && <Badge label="predefined" />}
+            </HStack>
+            <HStack gap={1}>
+              <Button
+                label={expandedCategory === c.id ? '−' : '+'}
+                tooltip="Subcategories"
+                variant="secondary"
+                size="sm"
+                onClick={() => toggle(c.id)}
+              />
+              <Button
+                label={isPredefined ? 'View' : 'Edit'}
+                tooltip={isPredefined ? 'Predefined categories are read-only' : undefined}
+                variant="ghost"
+                size="sm"
+                onClick={() => setEditId(c.id)}
+              />
+              {!isPredefined && (
+                <Button label="Delete" variant="ghost" size="sm" onClick={() => onDelete(c)} />
+              )}
+            </HStack>
+          </HStack>
+          {expandedCategory === c.id && <SubcategoryManager category={c} />}
+        </VStack>
+      </Card>
+    );
+  };
+
+  const renderGroup = (title: string, items: Category[], empty: string) => (
+    <VStack gap={3}>
+      <Heading level={2}>{title}</Heading>
+      {items.length === 0 ? (
+        <Text type="supporting">{empty}</Text>
+      ) : (
+        <Grid columns={{ minWidth: 300 }} gap={3} align="start">
+          {items.map(renderCategory)}
+        </Grid>
+      )}
+    </VStack>
+  );
+
   return (
-    <div className="card">
-      <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <h5 className="mb-0">Categories</h5>
-        <button className="btn btn-primary" onClick={() => setOpen(true)}>
-          New Category
-        </button>
-      </div>
-      <div className="card-body">
-        {isLoading && (
-          <div className="d-flex align-items-center">
-            <div className="spinner-border spinner-border-sm me-2" role="status" />
-            <span>Loading categories...</span>
-          </div>
-        )}
-        {error && <div className="alert alert-danger">Failed to load categories</div>}
-        {!isLoading && !error && (
-          <div className="row g-4">
-            <div className="col-md-6">
-              <h6>Predefined</h6>
-              <ul className="list-group">
-                {predefined.map((c) => (
-                  <li key={c.id} className="list-group-item">
-                    <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                      <span>
-                        <span
-                          className="me-2"
-                          style={{
-                            display: 'inline-block',
-                            width: 12,
-                            height: 12,
-                            backgroundColor: c.colorCode || '#ccc',
-                          }}
-                        />
-                        {c.name}
-                      </span>
-                      <div className="d-flex flex-wrap gap-2 align-items-center ms-auto">
-                        <span className="badge bg-secondary">predefined</span>
-                        <div className="btn-group btn-group-sm">
-                          <button
-                            className="btn btn-outline-primary"
-                            title="View (predefined categories are read-only)"
-                            onClick={() => setEditId(c.id)}
-                          >
-                            View
-                          </button>
-                          <button
-                            className="btn btn-outline-secondary"
-                            onClick={() =>
-                              setExpandedCategory(expandedCategory === c.id ? null : c.id)
-                            }
-                          >
-                            {expandedCategory === c.id ? '−' : '+'}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                    {expandedCategory === c.id && <SubcategoryManager category={c} />}
-                  </li>
-                ))}
-                {predefined.length === 0 && <li className="list-group-item text-muted">None</li>}
-              </ul>
-            </div>
-            <div className="col-md-6">
-              <h6>Custom</h6>
-              <ul className="list-group">
-                {custom.map((c) => (
-                  <li key={c.id} className="list-group-item">
-                    <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                      <span>
-                        <span
-                          className="me-2"
-                          style={{
-                            display: 'inline-block',
-                            width: 12,
-                            height: 12,
-                            backgroundColor: c.colorCode || '#ccc',
-                          }}
-                        />
-                        {c.name}
-                      </span>
-                      <div className="btn-group btn-group-sm ms-auto">
-                        <button
-                          className="btn btn-outline-secondary"
-                          onClick={() =>
-                            setExpandedCategory(expandedCategory === c.id ? null : c.id)
-                          }
-                        >
-                          {expandedCategory === c.id ? '−' : '+'}
-                        </button>
-                        <button className="btn btn-outline-primary" onClick={() => setEditId(c.id)}>
-                          Edit
-                        </button>
-                        <button className="btn btn-outline-danger" onClick={() => onDelete(c)}>
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                    {expandedCategory === c.id && <SubcategoryManager category={c} />}
-                  </li>
-                ))}
-                {custom.length === 0 && (
-                  <li className="list-group-item text-muted">No custom categories</li>
-                )}
-              </ul>
-            </div>
-          </div>
-        )}
-      </div>
+    <VStack gap={5}>
+      <PageHeader
+        title="Categories"
+        description="Manage predefined and your custom categories"
+        actions={<Button label="New Category" variant="primary" onClick={() => setOpen(true)} />}
+      />
+      {isLoading && <Spinner label="Loading categories..." />}
+      {error && <Banner status="error" title="Failed to load categories" />}
+      {!isLoading && !error && (
+        <>
+          {renderGroup('Custom', custom, 'No custom categories')}
+          {renderGroup('Predefined', predefined, 'None')}
+        </>
+      )}
       <CreateCategoryModal isOpen={isOpen} onClose={() => setOpen(false)} />
       <EditCategoryModal isOpen={!!editId} categoryId={editId} onClose={() => setEditId(null)} />
-    </div>
+    </VStack>
   );
 }

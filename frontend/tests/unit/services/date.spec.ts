@@ -19,9 +19,8 @@ describe('date service', () => {
   });
 
   it('returns empty for falsy input', () => {
-    // @ts-ignore
     expect(toYYYYMMDD('')).toBe('');
-    // @ts-ignore
+    // @ts-expect-error null is outside the declared type on purpose
     expect(toYYYYMMDD(null)).toBe('');
   });
 });

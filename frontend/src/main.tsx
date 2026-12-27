@@ -3,8 +3,9 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import * as ReactDOM from 'react-dom/client';
 
-// Import bootstrap styles
-import '@/scss/styles.scss';
+import '@/styles/index.css';
+import '@/styles/theme.scss';
+import { AppTheme } from '@/components/ui/AppTheme';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 
 // Import the generated route tree
@@ -26,7 +27,9 @@ const renderApp = () => {
   ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        <AppTheme>
+          <RouterProvider router={router} />
+        </AppTheme>
       </QueryClientProvider>
     </StrictMode>,
   );

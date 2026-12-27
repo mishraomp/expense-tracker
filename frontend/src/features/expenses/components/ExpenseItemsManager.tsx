@@ -1,3 +1,7 @@
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { Spinner } from '@astryxdesign/core/Spinner';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { useState } from 'react';
 import type { ExpenseItem, CreateExpenseItemInput } from '../types/expense-item.types';
 import type { Category } from '../types/expense.types';
@@ -38,40 +42,34 @@ export default function ExpenseItemsManager({
   };
 
   if (isLoading) {
-    return (
-      <div className="text-center py-3">
-        <div className="spinner-border spinner-border-sm" role="status">
-          <span className="visually-hidden">Loading items...</span>
-        </div>
-      </div>
-    );
+    return <Spinner label="Loading items..." />;
   }
 
   return (
-    <div>
-      <div className="d-flex justify-content-between align-items-center mb-2">
-        <h6 className="mb-0">
-          Line Items{' '}
-          {items.length > 0 && <span className="badge bg-secondary ms-1">{items.length}</span>}
-        </h6>
+    <VStack gap={2}>
+      <HStack justify="between" vAlign="center" gap={2}>
+        <HStack gap={2} vAlign="center">
+          <span className="strong">Line Items</span>
+          {items.length > 0 && <Badge label={String(items.length)} />}
+        </HStack>
         {items.length > 0 && (
-          <small className="text-muted">
+          <span className="text-subtle">
             Total: <strong>${totalAmount.toFixed(2)}</strong>
-          </small>
+          </span>
         )}
-      </div>
+      </HStack>
 
       {items.length > 0 && (
-        <div className="table-responsive mb-2">
-          <table className="table table-sm table-hover mb-0 expense-item-table">
-            <thead className="table-light">
+        <div className="scroll-x stack-table">
+          <table className="data-table expense-item-table">
+            <thead>
               <tr>
                 <th className="col-name">Name</th>
-                <th className="col-amount text-end">Amount</th>
+                <th className="col-amount num">Amount</th>
                 <th className="col-category">Category</th>
                 <th className="col-subcategory">Subcategory</th>
-                <th className="col-tax text-center">Tax</th>
-                <th className="col-total text-end">Total</th>
+                <th className="col-tax center">Tax</th>
+                <th className="col-total num">Total</th>
                 <th className="col-actions"></th>
               </tr>
             </thead>
@@ -93,20 +91,20 @@ export default function ExpenseItemsManager({
       )}
 
       {items.length === 0 && !showAddForm && (
-        <div className="text-center text-muted py-3">
-          <p className="mb-2">No line items yet.</p>
-          <button
-            type="button"
-            className="btn btn-outline-primary btn-sm"
+        <VStack gap={2} hAlign="center">
+          <span className="text-subtle">No line items yet.</span>
+          <Button
+            label="Add Item"
+            variant="secondary"
+            size="sm"
+            icon={<i className="bi bi-plus-lg" aria-hidden="true" />}
             onClick={() => setShowAddForm(true)}
-          >
-            <i className="bi bi-plus-lg me-1"></i>Add Item
-          </button>
-        </div>
+          />
+        </VStack>
       )}
 
       {showAddForm && (
-        <div className="mb-2">
+        <VStack gap={1}>
           <ExpenseItemForm
             categories={categories}
             onAddItem={(item) => {
@@ -119,27 +117,28 @@ export default function ExpenseItemsManager({
             expenseAmount={expenseAmount}
             currentItemsTotal={totalAmount}
           />
-          <div className="mt-1 text-end">
-            <button
-              type="button"
-              className="btn btn-link btn-sm text-muted"
+          <HStack justify="end">
+            <Button
+              label="Done adding items"
+              variant="ghost"
+              size="sm"
               onClick={() => setShowAddForm(false)}
-            >
-              Done adding items
-            </button>
-          </div>
-        </div>
+            />
+          </HStack>
+        </VStack>
       )}
 
       {items.length > 0 && !showAddForm && (
-        <button
-          type="button"
-          className="btn btn-outline-primary btn-sm"
-          onClick={() => setShowAddForm(true)}
-        >
-          <i className="bi bi-plus-lg me-1"></i>Add Item
-        </button>
+        <HStack>
+          <Button
+            label="Add Item"
+            variant="secondary"
+            size="sm"
+            icon={<i className="bi bi-plus-lg" aria-hidden="true" />}
+            onClick={() => setShowAddForm(true)}
+          />
+        </HStack>
       )}
-    </div>
+    </VStack>
   );
 }

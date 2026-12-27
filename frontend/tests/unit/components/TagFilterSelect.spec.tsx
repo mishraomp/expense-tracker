@@ -109,7 +109,7 @@ describe('TagFilterSelect component', () => {
       />,
     );
 
-    const removeButton = screen.getByRole('button', { name: /remove tag hardware/i });
+    const removeButton = screen.getByRole('button', { name: /remove hardware/i });
     fireEvent.click(removeButton);
 
     expect(handleChange).toHaveBeenCalledWith(['tag-2']);

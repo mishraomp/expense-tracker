@@ -1,3 +1,9 @@
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Spinner } from '@astryxdesign/core/Spinner';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Text } from '@astryxdesign/core/Text';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { useState } from 'react';
 import {
   useSubcategories,
@@ -67,112 +73,108 @@ export default function SubcategoryManager({ category }: SubcategoryManagerProps
   };
 
   return (
-    <div className="mt-3">
-      <div className="d-flex justify-content-between align-items-center mb-2">
-        <h6 className="mb-0 text-muted">Subcategories</h6>
-        <button className="btn btn-sm btn-outline-primary" onClick={() => setIsAdding(!isAdding)}>
-          {isAdding ? 'Cancel' : '+ Add Subcategory'}
-        </button>
-      </div>
+    <VStack gap={2}>
+      <HStack justify="between" vAlign="center" wrap="wrap" gap={2}>
+        <Text type="label">Subcategories</Text>
+        <Button
+          label={isAdding ? 'Cancel' : '+ Add Subcategory'}
+          variant="ghost"
+          size="sm"
+          onClick={() => setIsAdding(!isAdding)}
+        />
+      </HStack>
 
       {isAdding && (
-        <form onSubmit={handleCreate} className="mb-3">
-          <div className="input-group input-group-sm mb-2">
-            <input
-              type="text"
-              className="form-control"
+        <form onSubmit={handleCreate}>
+          <HStack gap={2} vAlign="end">
+            <TextInput
+              label="Subcategory name"
+              isLabelHidden
               placeholder="Subcategory name"
+              hasAutoFocus
+              width="100%"
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={100}
-              autoFocus
+              onChange={(value) => setName(value.slice(0, 100))}
             />
-            <button type="submit" className="btn btn-primary" disabled={create.isPending}>
-              {create.isPending ? 'Adding...' : 'Add'}
-            </button>
-          </div>
-          {create.isError && (
-            <div className="text-danger small mt-1">Failed to create subcategory</div>
-          )}
+            <Button
+              label={create.isPending ? 'Adding...' : 'Add'}
+              type="submit"
+              variant="primary"
+              isDisabled={create.isPending}
+            />
+          </HStack>
+          {create.isError && <Banner status="error" title="Failed to create subcategory" />}
         </form>
       )}
 
-      {isLoading && (
-        <div className="text-muted small">
-          <span className="spinner-border spinner-border-sm me-2" />
-          Loading subcategories...
-        </div>
-      )}
+      {isLoading && <Spinner label="Loading subcategories..." />}
 
-      {!isLoading && subcategories && subcategories.length > 0 && (
-        <ul className="list-group list-group-sm">
-          {subcategories.map((sub) => (
-            <li
-              key={sub.id}
-              className="list-group-item list-group-item-sm d-flex justify-content-between align-items-center py-1 px-2"
-            >
-              <div className="d-flex align-items-center gap-2 flex-grow-1">
-                {editingId === sub.id ? (
-                  <div className="w-100">
-                    <input
-                      className="form-control form-control-sm mb-1"
-                      placeholder="Name"
-                      value={editingName}
-                      onChange={(e) => setEditingName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleSaveEdit();
-                        if (e.key === 'Escape') setEditingId(null);
-                      }}
-                      autoFocus
-                    />
-                  </div>
-                ) : (
-                  <span className="small">{sub.name}</span>
-                )}
-              </div>
-              <div className="btn-group btn-group-sm">
-                {editingId === sub.id ? (
-                  <>
-                    <button
-                      className="btn btn-outline-primary"
-                      onClick={handleSaveEdit}
-                      disabled={upd.isPending}
-                    >
-                      Save
-                    </button>
-                    <button
-                      className="btn btn-outline-secondary"
-                      onClick={() => setEditingId(null)}
-                    >
-                      Cancel
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      className="btn btn-outline-secondary"
-                      onClick={() => handleStartEdit(sub.id, sub.name)}
-                    >
-                      Rename
-                    </button>
-                    <button
-                      className="btn btn-outline-danger"
-                      onClick={() => handleDelete(sub.id, sub.name)}
-                      disabled={del.isPending}
-                    >
-                      Delete
-                    </button>
-                  </>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      {!isLoading &&
+        subcategories?.map((sub) => (
+          <HStack
+            key={sub.id}
+            justify="between"
+            vAlign="center"
+            wrap="wrap"
+            gap={2}
+            className="name-row"
+          >
+            {editingId === sub.id ? (
+              <TextInput
+                label="Name"
+                isLabelHidden
+                hasAutoFocus
+                value={editingName}
+                onChange={setEditingName}
+                onEnter={handleSaveEdit}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setEditingId(null);
+                }}
+              />
+            ) : (
+              <Text>{sub.name}</Text>
+            )}
+            <HStack gap={1}>
+              {editingId === sub.id ? (
+                <>
+                  <Button
+                    label="Save"
+                    size="sm"
+                    variant="primary"
+                    isDisabled={upd.isPending}
+                    onClick={handleSaveEdit}
+                  />
+                  <Button
+                    label="Cancel"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setEditingId(null)}
+                  />
+                </>
+              ) : (
+                <>
+                  <Button
+                    label="Rename"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleStartEdit(sub.id, sub.name)}
+                  />
+                  <Button
+                    label="Delete"
+                    size="sm"
+                    variant="ghost"
+                    isDisabled={del.isPending}
+                    onClick={() => handleDelete(sub.id, sub.name)}
+                  />
+                </>
+              )}
+            </HStack>
+          </HStack>
+        ))}
 
-      {!isLoading && subcategories && subcategories.length === 0 && !isAdding && (
-        <p className="text-muted small mb-0">No subcategories yet</p>
+      {!isLoading && subcategories?.length === 0 && !isAdding && (
+        <Text type="supporting">No subcategories yet</Text>
       )}
-    </div>
+    </VStack>
   );
 }

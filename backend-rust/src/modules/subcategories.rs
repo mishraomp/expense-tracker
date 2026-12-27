@@ -35,11 +35,12 @@ pub struct Subcategory {
     pub id: Uuid,
     pub name: String,
     pub category_id: Uuid,
+    pub color_code: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
 
-pub const COLUMNS: &str = "id, name, category_id, created_at, updated_at";
+pub const COLUMNS: &str = "id, name, category_id, color_code, created_at, updated_at";
 
 impl Subcategory {
     pub fn entity(&self) -> Map<String, Value> {
@@ -47,6 +48,7 @@ impl Subcategory {
             "id": self.id,
             "name": self.name,
             "categoryId": self.category_id,
+            "colorCode": self.color_code,
             "createdAt": js::iso(self.created_at),
             "updatedAt": js::iso(self.updated_at),
         })))

@@ -1,3 +1,13 @@
+import { Heading } from '@astryxdesign/core/Heading';
+import { VStack } from '@astryxdesign/core/Stack';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from '@astryxdesign/core/Table';
 import type { ErrorDetail } from '../types/import.types';
 
 interface ImportErrorListProps {
@@ -10,38 +20,36 @@ export function ImportErrorList({ errors }: ImportErrorListProps) {
   }
 
   return (
-    <div className="mt-4">
-      <h4 className="h6 text-danger mb-2">Validation Errors ({errors.length})</h4>
-      <div className="border border-danger-subtle rounded">
-        <div className="table-responsive error-list-scroll">
-          <table className="table table-sm mb-0 align-middle">
-            <thead className="table-danger sticky-top">
-              <tr>
-                <th scope="col" className="text-start">
-                  Row
-                </th>
-                <th scope="col" className="text-start">
-                  Errors
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {errors.map((error, index) => (
-                <tr key={index}>
-                  <td className="fw-semibold text-danger">{error.row}</td>
-                  <td>
-                    <ul className="mb-0 ps-3">
-                      {error.errors.map((err, errIndex) => (
-                        <li key={errIndex}>{err}</li>
+    <VStack gap={2}>
+      <Heading level={4}>Validation Errors ({errors.length})</Heading>
+      <div className="scroll-x error-list-scroll">
+        <div className="stack-table">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHeaderCell scope="col">Row</TableHeaderCell>
+                <TableHeaderCell scope="col">Errors</TableHeaderCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {errors.map((row, index) => (
+                <TableRow key={index}>
+                  <TableCell data-label="Row" className="strong">
+                    {row.row}
+                  </TableCell>
+                  <TableCell data-label="Errors">
+                    <ul className="plain-list">
+                      {row.errors.map((message, i) => (
+                        <li key={i}>{message}</li>
                       ))}
                     </ul>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       </div>
-    </div>
+    </VStack>
   );
 }

@@ -1,17 +1,15 @@
+import { VStack } from '@astryxdesign/core/Stack';
+import { PageHeader } from '@/components/ui/PageHeader';
 import TagList from '../components/TagList';
 
 export default function TagsPage() {
   return (
-    <div className="py-4">
-      <div className="row mb-4">
-        <div className="col">
-          <h1>Tags</h1>
-          <p className="text-muted">
-            Create and manage tags to organize your expenses across categories
-          </p>
-        </div>
-      </div>
+    <VStack gap={5}>
+      <PageHeader
+        title="Tags"
+        description="Create and manage tags to organize your expenses across categories"
+      />
       <TagList />
-    </div>
+    </VStack>
   );
 }

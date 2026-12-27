@@ -17,7 +17,7 @@ export function BudgetChart({ rows }: { rows: BudgetRow[] }) {
 
   return (
     // The height follows the number of rows. Long lists scroll.
-    <div className="chart-scroll mb-3">
+    <div className="chart-scroll">
       <div className="chart-box" style={{ height: `${labels.length * 2.5 + 5}rem` }}>
         <Bar
           aria-label={`Bar chart of budget and spending for ${labels.length} budget rows`}

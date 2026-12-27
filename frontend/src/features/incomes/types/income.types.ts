@@ -1,18 +1,7 @@
 export type IncomeSource =
-  | 'salary'
-  | 'bonus'
-  | 'investment'
-  | 'rental'
-  | 'freelance'
-  | 'gift'
-  | 'other';
+  'salary' | 'bonus' | 'investment' | 'rental' | 'freelance' | 'gift' | 'other';
 export type IncomeFrequency =
-  | 'one_time'
-  | 'weekly'
-  | 'biweekly'
-  | 'monthly'
-  | 'quarterly'
-  | 'annual';
+  'one_time' | 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'annual';
 
 export interface Income {
   id: string;

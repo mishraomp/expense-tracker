@@ -1,3 +1,21 @@
+import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Card } from '@astryxdesign/core/Card';
+import { Grid } from '@astryxdesign/core/Grid';
+import { Spinner } from '@astryxdesign/core/Spinner';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
+import { SelectField } from '@/components/ui/Field';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useState, useCallback } from 'react';
 import { toYYYYMMDD } from '@/services/date';
 import { useCategories } from '@/features/expenses/api/categoryApi';
@@ -32,6 +50,16 @@ type ReportType =
   | 'category-budget'
   | 'subcategory-budget'
   | 'income-vs-expense';
+
+const REPORTS: [ReportType, string][] = [
+  ['spending-over-time', 'Spending Over Time'],
+  ['spending-by-category', 'By Category'],
+  ['spending-by-category-tags', 'Category & Tags'],
+  ['spending-by-subcategory', 'By Subcategory'],
+  ['category-budget', 'Category Budget'],
+  ['subcategory-budget', 'Subcategory Budget'],
+  ['income-vs-expense', 'Income vs Expense'],
+];
 
 export const ReportsPage = () => {
   const [selectedReport, setSelectedReport] = useState<ReportType>('spending-over-time');
@@ -111,134 +139,89 @@ export const ReportsPage = () => {
     setSelectedSubcategory(null);
   }, []);
 
+  const loading = <Spinner label="Loading..." />;
+  const failed = (what: string, error: Error | null) => (
+    <Banner status="error" title={`Error loading ${what}: ${error?.message || 'Unknown error'}`} />
+  );
+
   return (
-    <div className="py-2 reports-page">
-      <div className="row align-items-center mb-3">
-        <div className="col">
-          <h1 className="h3 mb-1">Reports & Analytics</h1>
-          <p className="text-muted small mb-0">View and analyze your income and spending.</p>
-        </div>
+    <VStack gap={4} className="reports-page">
+      <PageHeader
+        title="Reports & Analytics"
+        description="View and analyze your income and spending."
+      />
+
+      <div className="report-tabs">
+        <TabList
+          value={selectedReport}
+          onChange={(value) => handleReportChange(value as ReportType)}
+          hasDivider
+        >
+          {REPORTS.map(([value, label]) => (
+            <Tab key={value} value={value} label={label} />
+          ))}
+        </TabList>
       </div>
+      <SelectField
+        className="report-picker"
+        label="Report"
+        value={selectedReport}
+        onChange={(event) => handleReportChange(event.target.value as ReportType)}
+      >
+        {REPORTS.map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </SelectField>
 
-      <div className="card mb-4">
-        <div className="card-body">
-          <h5 className="card-title">Report Selection</h5>
-          <div className="row g-3 mb-3">
-            <div className="col-md-12">
-              <label htmlFor="reportType" className="form-label">
-                Select Report
-              </label>
-              <select
-                id="reportType"
-                className="form-select"
-                value={selectedReport}
-                onChange={(e) => handleReportChange(e.target.value as ReportType)}
-              >
-                <option value="spending-over-time">Spending Over Time</option>
-                <option value="spending-by-category">Spending by Category</option>
-                <option value="spending-by-category-tags">Spending by Category & Tags</option>
-                <option value="spending-by-subcategory">Spending by Subcategory</option>
-                <option value="category-budget">Category Budget Report</option>
-                <option value="subcategory-budget">Subcategory Budget Report</option>
-                <option value="income-vs-expense">Income vs Expense</option>
-              </select>
-            </div>
-          </div>
+      {selectedReport !== 'income-vs-expense' && (
+        <HStack gap={4} wrap="wrap" vAlign="end">
+          <DateRangeFilter
+            startDate={startDate}
+            endDate={endDate}
+            onStartDateChange={setStartDate}
+            onEndDateChange={setEndDate}
+          />
+          {selectedReport === 'spending-over-time' && (
+            <SelectField
+              label="Time Interval"
+              value={interval}
+              onChange={(e) => setInterval(e.target.value as 'day' | 'week' | 'month')}
+            >
+              <option value="day">Daily</option>
+              <option value="week">Weekly</option>
+              <option value="month">Monthly</option>
+            </SelectField>
+          )}
+        </HStack>
+      )}
 
-          {(selectedReport === 'spending-over-time' ||
-            selectedReport === 'spending-by-category' ||
-            selectedReport === 'spending-by-category-tags' ||
-            selectedReport === 'spending-by-subcategory' ||
-            selectedReport === 'category-budget' ||
-            selectedReport === 'subcategory-budget') && (
+      <Card>
+        <VStack gap={4}>
+          {selectedReport === 'spending-over-time' && (
             <>
-              <DateRangeFilter
-                startDate={startDate}
-                endDate={endDate}
-                onStartDateChange={setStartDate}
-                onEndDateChange={setEndDate}
-              />
-              {selectedReport === 'spending-over-time' && (
-                <div className="row g-3 mb-3">
-                  <div className="col-md-4">
-                    <label htmlFor="interval" className="form-label">
-                      Time Interval
-                    </label>
-                    <select
-                      id="interval"
-                      className="form-select"
-                      value={interval}
-                      onChange={(e) => setInterval(e.target.value as 'day' | 'week' | 'month')}
-                    >
-                      <option value="day">Daily</option>
-                      <option value="week">Weekly</option>
-                      <option value="month">Monthly</option>
-                    </select>
-                  </div>
-                </div>
+              {spendingQuery.isLoading && loading}
+              {spendingQuery.isError && failed('spending data', spendingQuery.error)}
+              {spendingQuery.isSuccess && (
+                <SpendingOverTimeChart data={spendingQuery.data.data} interval={interval} />
               )}
             </>
           )}
-        </div>
-      </div>
 
-      {selectedReport === 'spending-over-time' && (
-        <div className="card mb-4">
-          <div className="card-body">
-            <h5 className="card-title">Spending Over Time</h5>
-            {spendingQuery.isLoading && (
-              <div className="d-flex justify-content-center p-5">
-                <div className="spinner-border text-primary" role="status">
-                  <span className="visually-hidden">Loading...</span>
-                </div>
-              </div>
-            )}
-            {spendingQuery.isError && (
-              <div className="alert alert-danger" role="alert">
-                Error loading spending data: {spendingQuery.error?.message || 'Unknown error'}
-              </div>
-            )}
-            {spendingQuery.isSuccess && (
-              <SpendingOverTimeChart data={spendingQuery.data.data} interval={interval} />
-            )}
-          </div>
-        </div>
-      )}
+          {selectedReport === 'spending-by-category' && (
+            <>
+              {categoryQuery.isLoading && loading}
+              {categoryQuery.isError && failed('category data', categoryQuery.error)}
+              {categoryQuery.isSuccess && <CategoryBreakdownChart data={categoryQuery.data} />}
+            </>
+          )}
 
-      {selectedReport === 'spending-by-category' && (
-        <div className="card mb-4">
-          <div className="card-body">
-            <h5 className="card-title">Spending by Category</h5>
-            {categoryQuery.isLoading && (
-              <div className="d-flex justify-content-center p-5">
-                <div className="spinner-border text-primary" role="status">
-                  <span className="visually-hidden">Loading...</span>
-                </div>
-              </div>
-            )}
-            {categoryQuery.isError && (
-              <div className="alert alert-danger" role="alert">
-                Error loading category data: {categoryQuery.error?.message || 'Unknown error'}
-              </div>
-            )}
-            {categoryQuery.isSuccess && <CategoryBreakdownChart data={categoryQuery.data} />}
-          </div>
-        </div>
-      )}
-
-      {selectedReport === 'spending-by-category-tags' && (
-        <div className="card mb-4">
-          <div className="card-body">
-            <h5 className="card-title">Spending by Category & Tags</h5>
-
-            <div className="row g-3 align-items-end mb-3">
-              <div className="col-md-6">
-                <label htmlFor="categoryTagsCategory" className="form-label">
-                  Category (optional)
-                </label>
-                <select
-                  id="categoryTagsCategory"
-                  className="form-select"
+          {selectedReport === 'spending-by-category-tags' && (
+            <>
+              <Grid columns={{ minWidth: 260, max: 2 }} gap={3} align="end">
+                <SelectField
+                  label="Category (optional)"
                   value={categoryTagsCategoryId}
                   onChange={(e) => setCategoryTagsCategoryId(e.target.value)}
                   disabled={categoriesQuery.isLoading}
@@ -249,148 +232,162 @@ export const ReportsPage = () => {
                       {c.name}
                     </option>
                   ))}
-                </select>
-              </div>
+                </SelectField>
+                <VStack gap={1}>
+                  <Text type="label">Tags (optional)</Text>
+                  <TagSelector
+                    tags={tagsQuery.data ?? []}
+                    selectedTagIds={categoryTagsTagIds}
+                    onChange={setCategoryTagsTagIds}
+                    isLoading={tagsQuery.isLoading}
+                    placeholder="Select tags..."
+                  />
+                </VStack>
+              </Grid>
 
-              <div className="col-md-6">
-                <label className="form-label">Tags (optional)</label>
-                <TagSelector
-                  tags={tagsQuery.data ?? []}
-                  selectedTagIds={categoryTagsTagIds}
-                  onChange={setCategoryTagsTagIds}
-                  isLoading={tagsQuery.isLoading}
-                  placeholder="Select tags..."
+              {!categoryTagsCategoryId && categoryTagsTagIds.length === 0 && (
+                <Banner
+                  status="info"
+                  title="Select a category and/or one or more tags to run this report."
                 />
-              </div>
-            </div>
+              )}
+              {categoryTagsQuery.isLoading && loading}
+              {categoryTagsQuery.isError && failed('category/tag data', categoryTagsQuery.error)}
 
-            {!categoryTagsCategoryId && categoryTagsTagIds.length === 0 && (
-              <div className="alert alert-info" role="alert">
-                Select a category and/or one or more tags to run this report.
-              </div>
-            )}
-
-            {categoryTagsQuery.isLoading && (
-              <div className="d-flex justify-content-center p-5">
-                <div className="spinner-border text-primary" role="status">
-                  <span className="visually-hidden">Loading...</span>
-                </div>
-              </div>
-            )}
-            {categoryTagsQuery.isError && (
-              <div className="alert alert-danger" role="alert">
-                Error loading category/tag data:{' '}
-                {categoryTagsQuery.error?.message || 'Unknown error'}
-              </div>
-            )}
-
-            {categoryTagsQuery.isSuccess && (
-              <>
-                <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
-                  <div className="me-auto small text-muted">
-                    {categoryTagsQuery.data.summary.count} expenses ·{' '}
-                    {categoryTagsQuery.data.summary.totalAmount.toLocaleString('en-US', {
-                      style: 'currency',
-                      currency: 'USD',
+              {categoryTagsQuery.isSuccess && (
+                <>
+                  <HStack gap={2} wrap="wrap" vAlign="center">
+                    <Text type="supporting">
+                      {categoryTagsQuery.data.summary.count} expenses ·{' '}
+                      {categoryTagsQuery.data.summary.totalAmount.toLocaleString('en-US', {
+                        style: 'currency',
+                        currency: 'USD',
+                      })}
+                    </Text>
+                    {categoryTagsCategoryId && (
+                      <Badge
+                        label={`Category: ${
+                          (categoriesQuery.data ?? []).find((c) => c.id === categoryTagsCategoryId)
+                            ?.name ?? 'Selected'
+                        }`}
+                      />
+                    )}
+                    {categoryTagsTagIds.map((id) => {
+                      const tag = (tagsQuery.data ?? []).find((t) => t.id === id);
+                      return tag ? <TagBadge key={tag.id} tag={tag} size="sm" /> : null;
                     })}
+                  </HStack>
+
+                  <CategoryTagsChart expenses={categoryTagsQuery.data.data} />
+
+                  <div className="scroll-x">
+                    <div className="stack-table">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHeaderCell scope="col">Date</TableHeaderCell>
+                            <TableHeaderCell scope="col">Category</TableHeaderCell>
+                            <TableHeaderCell scope="col">Description</TableHeaderCell>
+                            <TableHeaderCell scope="col">Tags</TableHeaderCell>
+                            <TableHeaderCell scope="col" className="num">
+                              Amount
+                            </TableHeaderCell>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {categoryTagsQuery.data.data.map((e) => (
+                            <TableRow key={e.id}>
+                              <TableCell data-label="Date" className="nowrap">
+                                {e.date}
+                              </TableCell>
+                              <TableCell data-label="Category">
+                                {e.category?.name ?? '—'}
+                                {e.subcategory?.name ? (
+                                  <span className="text-subtle"> / {e.subcategory.name}</span>
+                                ) : null}
+                              </TableCell>
+                              <TableCell data-label="Description">
+                                {e.description || e.merchantName || '—'}
+                              </TableCell>
+                              <TableCell data-label="Tags">
+                                <HStack gap={1} wrap="wrap">
+                                  {(e.tags ?? []).length === 0 && '—'}
+                                  {(e.tags ?? []).map((t) => (
+                                    <TagBadge key={t.id} tag={t} size="sm" />
+                                  ))}
+                                </HStack>
+                              </TableCell>
+                              <TableCell data-label="Amount" className="num">
+                                {Number(e.amount).toLocaleString('en-US', {
+                                  style: 'currency',
+                                  currency: 'USD',
+                                })}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
                   </div>
+                </>
+              )}
+            </>
+          )}
 
-                  {categoryTagsCategoryId && (
-                    <span className="badge text-bg-secondary">
-                      Category:{' '}
-                      {(categoriesQuery.data ?? []).find((c) => c.id === categoryTagsCategoryId)
-                        ?.name ?? 'Selected'}
-                    </span>
-                  )}
-                  {categoryTagsTagIds.map((id) => {
-                    const tag = (tagsQuery.data ?? []).find((t) => t.id === id);
-                    return tag ? <TagBadge key={tag.id} tag={tag} size="sm" /> : null;
-                  })}
-                </div>
+          {selectedReport === 'spending-by-subcategory' && (
+            <>
+              {subcategoryQuery.isLoading && loading}
+              {subcategoryQuery.isError && failed('subcategory data', subcategoryQuery.error)}
+              {subcategoryQuery.isSuccess && (
+                <>
+                  <SubcategoryBreakdownChart
+                    data={subcategoryQuery.data}
+                    onSubcategoryClick={handleSubcategoryClick}
+                  />
+                  <Text type="supporting">
+                    Click on a subcategory slice or name to view line items.
+                  </Text>
+                </>
+              )}
+            </>
+          )}
 
-                <CategoryTagsChart expenses={categoryTagsQuery.data.data} />
+          {selectedReport === 'income-vs-expense' && <IncomeVsExpenseReport />}
 
-                <div className="table-responsive">
-                  <table className="table table-sm align-middle">
-                    <thead>
-                      <tr>
-                        <th scope="col">Date</th>
-                        <th scope="col">Category</th>
-                        <th scope="col">Description</th>
-                        <th scope="col">Tags</th>
-                        <th scope="col" className="text-end">
-                          Amount
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {categoryTagsQuery.data.data.map((e) => (
-                        <tr key={e.id}>
-                          <td className="text-nowrap">{e.date}</td>
-                          <td className="text-nowrap">
-                            {e.category?.name ?? '—'}
-                            {e.subcategory?.name ? (
-                              <span className="text-muted"> / {e.subcategory.name}</span>
-                            ) : null}
-                          </td>
-                          <td>{e.description || e.merchantName || '—'}</td>
-                          <td>
-                            <div className="d-flex flex-wrap gap-1">
-                              {(e.tags ?? []).length === 0 && (
-                                <span className="text-muted small">—</span>
-                              )}
-                              {(e.tags ?? []).map((t) => (
-                                <TagBadge key={t.id} tag={t} size="sm" />
-                              ))}
-                            </div>
-                          </td>
-                          <td className="text-end text-nowrap">
-                            {Number(e.amount).toLocaleString('en-US', {
-                              style: 'currency',
-                              currency: 'USD',
-                            })}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+          {selectedReport === 'category-budget' && (
+            <>
+              {catBudgetReport.isLoading && loading}
+              {catBudgetReport.isError && failed('category budget', catBudgetReport.error)}
+              {catBudgetReport.isSuccess && (
+                <>
+                  <BudgetChart
+                    rows={catBudgetReport.data.map((r) => ({ ...r, name: r.categoryName }))}
+                  />
+                  <CategoryBudgetReportTable rows={catBudgetReport.data} />
+                </>
+              )}
+            </>
+          )}
 
-      {selectedReport === 'spending-by-subcategory' && (
-        <div className="card mb-4">
-          <div className="card-body">
-            <h5 className="card-title">Spending by Subcategory</h5>
-            {subcategoryQuery.isLoading && (
-              <div className="d-flex justify-content-center p-5">
-                <div className="spinner-border text-primary" role="status">
-                  <span className="visually-hidden">Loading...</span>
-                </div>
-              </div>
-            )}
-            {subcategoryQuery.isError && (
-              <div className="alert alert-danger" role="alert">
-                Error loading subcategory data: {subcategoryQuery.error?.message || 'Unknown error'}
-              </div>
-            )}
-            {subcategoryQuery.isSuccess && (
-              <>
-                <SubcategoryBreakdownChart
-                  data={subcategoryQuery.data}
-                  onSubcategoryClick={handleSubcategoryClick}
-                />
-                <div className="small text-muted mt-2">
-                  Click on a subcategory slice or name to view line items.
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+          {selectedReport === 'subcategory-budget' && (
+            <>
+              {subcatBudgetReport.isLoading && loading}
+              {subcatBudgetReport.isError && failed('subcategory budget', subcatBudgetReport.error)}
+              {subcatBudgetReport.isSuccess && (
+                <>
+                  <BudgetChart
+                    rows={subcatBudgetReport.data.map((r) => ({
+                      ...r,
+                      name: `${r.categoryName} / ${r.subcategoryName}`,
+                    }))}
+                  />
+                  <SubcategoryBudgetReportTable rows={subcatBudgetReport.data} />
+                </>
+              )}
+            </>
+          )}
+        </VStack>
+      </Card>
 
       <SubcategoryLineItemsModal
         isOpen={!!selectedSubcategory}
@@ -399,77 +396,6 @@ export const ReportsPage = () => {
         endDate={endDate}
         onClose={handleCloseSubcategoryModal}
       />
-
-      {selectedReport === 'income-vs-expense' && (
-        <div className="card mb-4">
-          <div className="card-body">
-            <h5 className="card-title">Income vs Expense (monthly)</h5>
-            {/* fetch the report */}
-            {/* lazy load: only when selected */}
-            <IncomeVsExpenseReport />
-          </div>
-        </div>
-      )}
-
-      {selectedReport === 'category-budget' && (
-        <div className="card mb-4">
-          <div className="card-body">
-            <h5 className="card-title">Category Budget Report</h5>
-            {catBudgetReport.isLoading && (
-              <div className="d-flex justify-content-center p-5">
-                <div className="spinner-border text-primary" role="status">
-                  <span className="visually-hidden">Loading...</span>
-                </div>
-              </div>
-            )}
-            {catBudgetReport.isError && (
-              <div className="alert alert-danger" role="alert">
-                Error loading category budget: {catBudgetReport.error?.message || 'Unknown error'}
-              </div>
-            )}
-            {catBudgetReport.isSuccess && (
-              <>
-                <BudgetChart
-                  rows={catBudgetReport.data.map((r) => ({ ...r, name: r.categoryName }))}
-                />
-                <CategoryBudgetReportTable rows={catBudgetReport.data} />
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {selectedReport === 'subcategory-budget' && (
-        <div className="card mb-4">
-          <div className="card-body">
-            <h5 className="card-title">Subcategory Budget Report</h5>
-            {subcatBudgetReport.isLoading && (
-              <div className="d-flex justify-content-center p-5">
-                <div className="spinner-border text-primary" role="status">
-                  <span className="visually-hidden">Loading...</span>
-                </div>
-              </div>
-            )}
-            {subcatBudgetReport.isError && (
-              <div className="alert alert-danger" role="alert">
-                Error loading subcategory budget:{' '}
-                {subcatBudgetReport.error?.message || 'Unknown error'}
-              </div>
-            )}
-            {subcatBudgetReport.isSuccess && (
-              <>
-                <BudgetChart
-                  rows={subcatBudgetReport.data.map((r) => ({
-                    ...r,
-                    name: `${r.categoryName} / ${r.subcategoryName}`,
-                  }))}
-                />
-                <SubcategoryBudgetReportTable rows={subcatBudgetReport.data} />
-              </>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+    </VStack>
   );
 };

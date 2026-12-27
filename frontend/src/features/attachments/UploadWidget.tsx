@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { Button } from '@astryxdesign/core/Button';
+import React, { useState, useRef } from 'react';
 import { uploadAttachment } from '@/services/api';
 import { computeSHA256 } from '@/services/checksum';
 
@@ -48,14 +49,9 @@ export const UploadWidget: React.FC<UploadWidgetProps> = ({
   const [files, setFiles] = useState<FileUploadState[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [effectiveRecordId, setEffectiveRecordId] = useState<string | undefined>(recordId);
-
-  // keep internal state synced if parent provides ID later (e.g., user saves form manually)
-  useEffect(() => {
-    if (recordId && recordId !== effectiveRecordId) {
-      setEffectiveRecordId(recordId);
-    }
-  }, [recordId, effectiveRecordId]);
+  const [createdRecordId, setCreatedRecordId] = useState<string>();
+  // The parent's ID wins (e.g. the form was saved); otherwise the one created here.
+  const effectiveRecordId = recordId || createdRecordId;
 
   const validateFile = (file: File): string | null => {
     if (file.size > maxSizeBytes) {
@@ -79,7 +75,7 @@ export const UploadWidget: React.FC<UploadWidgetProps> = ({
     if (!effectiveRecordId && getOrCreateRecordId) {
       try {
         const newId = await getOrCreateRecordId();
-        setEffectiveRecordId(newId);
+        setCreatedRecordId(newId);
       } catch (e) {
         const msg =
           e instanceof Error ? e.message : 'Failed to create record before uploading attachments';
@@ -163,7 +159,7 @@ export const UploadWidget: React.FC<UploadWidgetProps> = ({
     if (!effectiveRecordId && getOrCreateRecordId) {
       try {
         const newId = await getOrCreateRecordId();
-        setEffectiveRecordId(newId);
+        setCreatedRecordId(newId);
       } catch (e) {
         const msg =
           e instanceof Error ? e.message : 'Failed to create record before uploading attachments';
@@ -209,19 +205,17 @@ export const UploadWidget: React.FC<UploadWidgetProps> = ({
 
   return (
     <div className="upload-widget" role="region" aria-label="File upload">
-      <div className="d-flex align-items-center gap-2 mb-2">
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
+      <div className="chip-row">
+        <Button
+          label="Select files to upload"
+          size="sm"
+          variant="secondary"
+          icon={<i className="bi bi-paperclip" aria-hidden="true" />}
+          isDisabled={isUploading || files.length >= maxFiles}
           onClick={() => fileInputRef.current?.click()}
-          disabled={isUploading || files.length >= maxFiles}
-          aria-label="Select files to upload"
         >
-          <span className="me-1" role="img" aria-hidden="true">
-            📎
-          </span>
           Select Files ({files.length}/{maxFiles})
-        </button>
+        </Button>
         <input
           ref={fileInputRef}
           id="file-input"
@@ -234,26 +228,16 @@ export const UploadWidget: React.FC<UploadWidgetProps> = ({
           aria-label="File input"
         />
         {files.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
+          <Button
+            label="Upload all pending files"
+            size="sm"
+            variant="primary"
+            isLoading={isUploading}
+            isDisabled={isUploading || files.every((f) => f.status !== 'pending' || !!f.error)}
             onClick={handleUploadAll}
-            disabled={isUploading || files.every((f) => f.status !== 'pending' || f.error)}
-            aria-label="Upload all pending files"
           >
-            {isUploading ? (
-              <>
-                <span
-                  className="spinner-border spinner-border-sm me-1"
-                  role="status"
-                  aria-hidden="true"
-                ></span>
-                Uploading...
-              </>
-            ) : (
-              'Upload All'
-            )}
-          </button>
+            {isUploading ? 'Uploading...' : 'Upload All'}
+          </Button>
         )}
       </div>
 
@@ -271,17 +255,14 @@ export const UploadWidget: React.FC<UploadWidgetProps> = ({
 
               {fileState.status === 'uploading' && (
                 <div
-                  className="progress mt-1"
+                  className="meter meter--block"
                   role="progressbar"
+                  aria-label={`Uploading ${fileState.file.name}`}
                   aria-valuenow={fileState.progress}
                   aria-valuemin={0}
                   aria-valuemax={100}
                 >
-                  <div
-                    className="progress-bar progress-bar-striped progress-bar-animated"
-                    style={{ width: `${fileState.progress}%` }}
-                    aria-label={`Uploading ${fileState.file.name}`}
-                  />
+                  <div className="meter__fill" style={{ width: `${fileState.progress}%` }} />
                 </div>
               )}
 
@@ -292,15 +273,15 @@ export const UploadWidget: React.FC<UploadWidgetProps> = ({
               )}
 
               {(fileState.status === 'pending' || fileState.status === 'error') && (
-                <button
-                  type="button"
-                  className="btn btn-outline-danger btn-sm ms-2"
+                <Button
+                  label={`Remove ${fileState.file.name}`}
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={isUploading}
                   onClick={() => removeFile(index)}
-                  disabled={isUploading}
-                  aria-label={`Remove ${fileState.file.name}`}
                 >
                   Remove
-                </button>
+                </Button>
               )}
             </li>
           ))}

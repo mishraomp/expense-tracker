@@ -1,226 +1,118 @@
 import { Page, expect } from '@playwright/test';
 
-/**
- * Test data definitions for E2E tests.
- */
+/** Every expense needs a category, a subcategory, a description and a tag. */
+export const E2E_TAG = 'e2e';
+export const E2E_SUBCATEGORY = 'E2E Subcategory';
+
 export interface ExpenseFixture {
   amount: string;
-  description?: string;
-  category?: string;
-  date?: string;
+  description: string;
 }
 
-/**
- * Generate a unique test expense to avoid duplicate constraint errors.
- * Uses timestamp in both amount and description to ensure uniqueness.
- * The unique constraint is (user_id, date, amount, description).
- */
 let expenseCounter = 0;
+
+/** The API refuses two expenses with the same date, amount and description. */
 export function generateTestExpense(): ExpenseFixture {
-  const timestamp = Date.now();
-  expenseCounter++;
-  // Combine timestamp and counter for guaranteed uniqueness even in fast loops
-  const uniqueValue = timestamp * 1000 + expenseCounter;
-  // Use modulo to create reasonable dollar amounts (1.00 to 999.99)
-  const dollars = (uniqueValue % 999) + 1;
-  const cents = (uniqueValue % 100).toString().padStart(2, '0');
-  return {
-    amount: `${dollars}.${cents}`,
-    description: `E2E Test ${timestamp}_${expenseCounter}`,
-  };
+  const stamp = `${Date.now()}_${++expenseCounter}`;
+  const cents = String(expenseCounter % 100).padStart(2, '0');
+  return { amount: `${(Date.now() % 900) + 1}.${cents}`, description: `E2E Test ${stamp}` };
 }
 
-export const testExpense: ExpenseFixture = generateTestExpense();
+/** Today in local time, which is what the date filter of the page uses. */
+function today(): string {
+  return new Date().toLocaleDateString('en-CA');
+}
 
-export const editedExpense: ExpenseFixture = {
-  amount: '99.99',
-  description: `E2E Edited ${Date.now()}`,
-};
+/** Makes sure the signed-in test user has the tag and subcategory the tests pick. */
+export async function ensureClassification(page: Page): Promise<string> {
+  const headers = { Origin: new URL(page.url()).origin };
+  const read = async (url: string) => {
+    const response = await page.request.get(url, { headers });
+    expect(response.ok(), `GET ${url}`).toBeTruthy();
+    const body = await response.json();
+    return (Array.isArray(body) ? body : body.data) as { id: string; name: string }[];
+  };
+  const create = async (url: string, data: object) => {
+    const response = await page.request.post(url, { headers, data });
+    expect(response.ok(), `POST ${url}: ${await response.text()}`).toBeTruthy();
+  };
 
-/**
- * Creates an expense via the UI.
- * Returns an object with the amount and description for locating the expense.
- */
+  const [category] = await read('/api/v1/categories');
+  const subcategories = await read(`/api/v1/subcategories?categoryId=${category.id}`);
+  if (!subcategories.some((s) => s.name === E2E_SUBCATEGORY)) {
+    await create('/api/v1/subcategories', { categoryId: category.id, name: E2E_SUBCATEGORY });
+  }
+  const tags = await read('/api/v1/tags');
+  if (!tags.some((t) => t.name === E2E_TAG)) {
+    await create('/api/v1/tags', { name: E2E_TAG });
+  }
+  return category.name;
+}
+
+export function expenseRow(page: Page, description: string) {
+  return page.locator('tbody tr', { hasText: description });
+}
+
 export async function createExpense(
   page: Page,
-  expense?: ExpenseFixture,
-): Promise<{ amount: string; description: string }> {
-  // Generate unique expense if not provided
-  const expenseData = expense || generateTestExpense();
+  expense: ExpenseFixture = generateTestExpense(),
+): Promise<ExpenseFixture> {
+  const category = await ensureClassification(page);
+  await page.reload();
+  await page.getByRole('button', { name: 'Add Expense' }).first().click();
 
-  // Navigate to home (expenses page) if not already there
-  if (!page.url().match(/^http:\/\/localhost:\d+\/?$/)) {
-    await page.goto('/');
-    await page.waitForLoadState('networkidle');
-  }
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Expense amount').fill(expense.amount);
+  await dialog.getByLabel('Expense date').fill(today());
+  await dialog.getByLabel('Expense category').selectOption({ label: category });
+  await dialog.getByLabel('Subcategory *').selectOption({ label: E2E_SUBCATEGORY });
+  await dialog.getByLabel('Expense description').fill(expense.description);
+  await dialog.getByRole('combobox').filter({ hasText: 'Add tags...' }).click();
+  await dialog.getByRole('option', { name: E2E_TAG, exact: true }).click();
+  await dialog.getByRole('button', { name: 'Add Expense', exact: true }).click();
 
-  // Use today's date for the expense
-  const today = new Date().toISOString().split('T')[0];
-  const expenseDate = expenseData.date || today;
-
-  // First, update the date filter to include today's date
-  // Find the end date input and set it to today or later
-  const endDateInput = page.locator('input[type="date"]').nth(1); // Second date input is end date
-  if ((await endDateInput.count()) > 0) {
-    const currentEndDate = await endDateInput.inputValue();
-    if (currentEndDate && currentEndDate < expenseDate) {
-      await endDateInput.fill(expenseDate);
-      await page.waitForLoadState('networkidle');
-    }
-  }
-
-  // Click Add Expense button
-  await page
-    .getByRole('button', { name: /add expense/i })
-    .first()
-    .click();
-
-  // Wait for modal to open
-  await page.waitForSelector('#amount', { state: 'visible' });
-
-  // Fill form fields using IDs
-  await page.locator('#amount').fill(expenseData.amount);
-
-  // Fill date
-  await page.locator('#date').fill(expenseDate);
-
-  // Select category (required) - select the first available option
-  if (expenseData.category) {
-    await page.locator('#categoryId').selectOption({ label: expenseData.category });
-  } else {
-    // Select first non-empty option
-    const categorySelect = page.locator('#categoryId');
-    await categorySelect.selectOption({ index: 1 });
-  }
-
-  // Generate a unique description with timestamp
-  const description = expenseData.description || `E2E Test ${Date.now()}`;
-  await page.locator('#description').fill(description);
-
-  // Save - click the submit button inside the modal
-  const submitBtn = page.locator('.modal.show').getByRole('button', { name: /add expense|save/i });
-  await submitBtn.click();
-
-  // Wait for modal to close (indicates success) - don't swallow errors
-  await page.waitForSelector('.modal-backdrop', { state: 'hidden', timeout: 10000 });
-
-  // Wait for network to settle and table to refresh
-  await page.waitForLoadState('networkidle');
-
-  // Give the table a moment to re-render with new data
-  await page.waitForTimeout(500);
-
-  // Verify the expense appears in the table - if this fails, the create likely had a server error
-  await expect(page.locator('tbody tr', { hasText: description })).toBeVisible({ timeout: 5000 });
-  // Return both amount and description for locating the expense
-  return { amount: expenseData.amount, description };
+  await expect(dialog).toBeHidden();
+  await expect(expenseRow(page, expense.description)).toBeVisible();
+  return expense;
 }
 
-/**
- * Edits an existing expense by its description (unique identifier).
- * Editing is done by clicking on the row (not an edit button).
- * Returns the new description.
- */
+export async function openExpense(page: Page, description: string) {
+  await expenseRow(page, description).locator('td').first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Expense amount')).toBeVisible();
+  return dialog;
+}
+
 export async function editExpense(
   page: Page,
   currentDescription: string,
-  newData: Partial<ExpenseFixture>,
-): Promise<{ amount: string; description: string }> {
-  // Find the row containing the expense by description (more reliable than amount)
-  const row = page.locator('tbody tr', { hasText: currentDescription });
-  await expect(row).toBeVisible({ timeout: 5000 });
-
-  // Click on the row to open edit modal (the row has onClick handler)
-  // Click on the amount cell to avoid hitting buttons
-  await row.locator('td').first().click();
-
-  // Wait for modal to open
-  await page.waitForSelector('#amount', { state: 'visible' });
-
-  // Generate unique description to avoid duplicate constraint
-  const uniqueDescription = newData.description || `E2E Edit ${Date.now()}`;
-
-  // Update fields using IDs
-  if (newData.amount) {
-    await page.locator('#amount').clear();
-    await page.locator('#amount').fill(newData.amount);
-  }
-
-  // Always update description to ensure uniqueness
-  await page.locator('#description').clear();
-  await page.locator('#description').fill(uniqueDescription);
-
-  // Save - the button in modal (could be "Save", "Save Changes", "Update")
-  const saveBtn = page
-    .locator('.modal.show')
-    .getByRole('button')
-    .filter({ hasText: /save|update/i });
-  await expect(saveBtn).toBeVisible({ timeout: 5000 });
-  await saveBtn.click();
-
-  // Wait for modal to close (indicates success)
-  await page.waitForSelector('.modal-backdrop', { state: 'hidden', timeout: 10000 });
-  await page.waitForLoadState('networkidle');
-
-  // Give table time to refresh with updated data
-  await page.waitForTimeout(500);
-
-  // Return new amount and description
-  const newAmount = newData.amount || ''; // Amount might not change
-  return { amount: newAmount, description: uniqueDescription };
+  newData: ExpenseFixture,
+): Promise<ExpenseFixture> {
+  const dialog = await openExpense(page, currentDescription);
+  await dialog.getByLabel('Expense amount').fill(newData.amount);
+  await dialog.getByLabel('Expense description').fill(newData.description);
+  await dialog.getByRole('button', { name: 'Update Expense' }).click();
+  await expect(dialog).toBeHidden();
+  return newData;
 }
 
-/**
- * Deletes an expense by its description (unique identifier).
- */
 export async function deleteExpense(page: Page, description: string): Promise<void> {
-  const row = page.locator('tbody tr', { hasText: description });
-  await expect(row).toBeVisible({ timeout: 5000 });
-
-  // Click delete button (trash icon)
-  await row.getByRole('button', { name: /delete/i }).click();
-
-  // Confirm deletion in modal
-  await page.waitForSelector('.modal.show', { state: 'visible' });
-  await page
-    .locator('.modal.show')
-    .getByRole('button', { name: /confirm|yes|delete/i })
-    .click();
-
-  // Wait for modal to close
-  await page
-    .waitForSelector('.modal-backdrop', { state: 'hidden', timeout: 10000 })
-    .catch(() => {});
-  await page.waitForLoadState('networkidle');
+  const row = expenseRow(page, description);
+  await row.getByRole('button', { name: /delete expense/i }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete Expense' }).click();
+  await expect(row).toHaveCount(0);
 }
 
-/**
- * Cleans up test expenses by description pattern.
- */
-export async function cleanupTestExpenses(page: Page, pattern: RegExp = /E2E/i): Promise<void> {
-  await page.goto('/');
+/** Removes what earlier runs left behind, so that new rows stay on the first page. */
+export async function cleanupTestExpenses(page: Page): Promise<void> {
+  const rows = page.locator('tbody tr', { hasText: 'E2E Test' });
   await page.waitForLoadState('networkidle');
-
-  // Find all matching rows and delete them
-  let rows = page.locator('tr').filter({ hasText: pattern });
-  let count = await rows.count();
-
-  while (count > 0) {
+  for (let left = await rows.count(); left > 0; left = await rows.count()) {
     await rows
       .first()
-      .getByRole('button', { name: /delete/i })
+      .getByRole('button', { name: /delete expense/i })
       .click();
-    await page.waitForSelector('.modal.show', { state: 'visible' });
-    await page
-      .locator('.modal.show')
-      .getByRole('button', { name: /confirm|yes|delete/i })
-      .click();
-    await page
-      .waitForSelector('.modal-backdrop', { state: 'hidden', timeout: 10000 })
-      .catch(() => {});
-    await page.waitForLoadState('networkidle');
-
-    rows = page.locator('tr').filter({ hasText: pattern });
-    count = await rows.count();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete Expense' }).click();
+    await expect(rows).not.toHaveCount(left);
   }
 }

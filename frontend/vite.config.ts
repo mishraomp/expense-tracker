@@ -13,6 +13,10 @@ export default defineConfig({
       '@': src(''),
     },
   },
+  build: {
+    // The API's security policy blocks fonts inlined as data: URLs.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
+  },
   server: {
     proxy: {
       '/api': {

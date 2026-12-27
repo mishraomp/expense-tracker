@@ -21,44 +21,16 @@ describe('TagBadge component', () => {
     expect(screen.getByText('Hardware')).toBeInTheDocument();
   });
 
-  it('applies background color from tag colorCode', () => {
+  const pill = (name: string) => screen.getByText(name).closest<HTMLElement>('.pill')!;
+
+  it('marks the pill with the colour of the tag', () => {
     render(<TagBadge tag={mockTag} />);
-    const badge = screen.getByText('Hardware');
-    expect(badge).toHaveStyle({ backgroundColor: '#FF5733' });
+    expect(pill('Hardware').style.getPropertyValue('--pill-color')).toBe('#FF5733');
   });
 
-  it('applies default gray color when colorCode is null', () => {
+  it('uses a neutral colour when the tag has none', () => {
     render(<TagBadge tag={mockTagWithoutColor} />);
-    const badge = screen.getByText('NoColor');
-    expect(badge).toHaveStyle({ backgroundColor: '#6c757d' });
-  });
-
-  it('applies white text on dark background', () => {
-    // Dark color (low luminance)
-    const darkTag: TagInfo = { id: '1', name: 'Dark', colorCode: '#000000' };
-    render(<TagBadge tag={darkTag} />);
-    const badge = screen.getByText('Dark');
-    expect(badge).toHaveStyle({ color: '#ffffff' });
-  });
-
-  it('applies black text on light background', () => {
-    // Light color (high luminance)
-    const lightTag: TagInfo = { id: '1', name: 'Light', colorCode: '#FFFFFF' };
-    render(<TagBadge tag={lightTag} />);
-    const badge = screen.getByText('Light');
-    expect(badge).toHaveStyle({ color: '#000000' });
-  });
-
-  it('renders with sm size class by default', () => {
-    render(<TagBadge tag={mockTag} />);
-    const badge = screen.getByText('Hardware');
-    expect(badge).toHaveClass('tag-badge--sm');
-  });
-
-  it('renders with md size class when specified', () => {
-    render(<TagBadge tag={mockTag} size="md" />);
-    const badge = screen.getByText('Hardware');
-    expect(badge).toHaveClass('tag-badge--md');
+    expect(pill('NoColor').style.getPropertyValue('--pill-color')).toBe('#8a8f7a');
   });
 
   it('calls onClick when clicked', () => {
@@ -66,13 +38,6 @@ describe('TagBadge component', () => {
     render(<TagBadge tag={mockTag} onClick={handleClick} />);
     fireEvent.click(screen.getByText('Hardware'));
     expect(handleClick).toHaveBeenCalledTimes(1);
-  });
-
-  it('adds clickable class when onClick provided', () => {
-    const handleClick = vi.fn();
-    render(<TagBadge tag={mockTag} onClick={handleClick} />);
-    const badge = screen.getByText('Hardware');
-    expect(badge).toHaveClass('tag-badge--clickable');
   });
 
   it('renders without remove button by default', () => {
@@ -83,13 +48,13 @@ describe('TagBadge component', () => {
   it('renders remove button when onRemove provided', () => {
     const handleRemove = vi.fn();
     render(<TagBadge tag={mockTag} onRemove={handleRemove} />);
-    expect(screen.getByRole('button', { name: /remove tag hardware/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /remove hardware/i })).toBeInTheDocument();
   });
 
   it('calls onRemove when remove button clicked', () => {
     const handleRemove = vi.fn();
     render(<TagBadge tag={mockTag} onRemove={handleRemove} />);
-    fireEvent.click(screen.getByRole('button', { name: /remove tag hardware/i }));
+    fireEvent.click(screen.getByRole('button', { name: /remove hardware/i }));
     expect(handleRemove).toHaveBeenCalledTimes(1);
   });
 
@@ -97,32 +62,13 @@ describe('TagBadge component', () => {
     const handleRemove = vi.fn();
     const handleClick = vi.fn();
     render(<TagBadge tag={mockTag} onClick={handleClick} onRemove={handleRemove} />);
-    fireEvent.click(screen.getByRole('button', { name: /remove tag hardware/i }));
+    fireEvent.click(screen.getByRole('button', { name: /remove hardware/i }));
     expect(handleRemove).toHaveBeenCalledTimes(1);
     expect(handleClick).not.toHaveBeenCalled();
   });
 
-  it('handles keyboard Enter for onClick', () => {
-    const handleClick = vi.fn();
-    render(<TagBadge tag={mockTag} onClick={handleClick} />);
-    const badge = screen.getByText('Hardware');
-    fireEvent.keyDown(badge, { key: 'Enter' });
-    expect(handleClick).toHaveBeenCalledTimes(1);
-  });
-
-  it('handles keyboard Space for onClick', () => {
-    const handleClick = vi.fn();
-    render(<TagBadge tag={mockTag} onClick={handleClick} />);
-    const badge = screen.getByText('Hardware');
-    fireEvent.keyDown(badge, { key: ' ' });
-    expect(handleClick).toHaveBeenCalledTimes(1);
-  });
-
-  it('has role=button when clickable', () => {
-    const handleClick = vi.fn();
-    render(<TagBadge tag={mockTag} onClick={handleClick} />);
-    const badge = screen.getByText('Hardware');
-    expect(badge).toHaveAttribute('role', 'button');
-    expect(badge).toHaveAttribute('tabIndex', '0');
+  it('is a real button when clickable, so Enter and Space work', () => {
+    render(<TagBadge tag={mockTag} onClick={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Hardware' }).tagName).toBe('BUTTON');
   });
 });

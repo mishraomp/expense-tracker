@@ -9,7 +9,7 @@ This document provides guidelines for AI agents working on the Expense Tracker p
 Full-stack personal finance application with:
 - **Backend**: Rust (axum + sqlx) in `backend-rust/`, PostgreSQL 19
 - **MCP server**: Rust in `mcp-server-rust/`
-- **Frontend**: React 19 + TypeScript + TanStack (Query/Router/Table) + Bootstrap 5 + Sass
+- **Frontend**: React 19 + TypeScript + TanStack (Query/Router/Table) + Astryx design system (Matcha theme) + Sass
 - **Auth**: Password sign-in with a session cookie, in `backend-rust/src/auth.rs`
 - **Testing**: `cargo test` for Rust, Vitest for the frontend
 - **Documentation**: Markdown files and inline code comments
@@ -35,7 +35,8 @@ Full-stack personal finance application with:
 | TanStack Query | 5.x | Data fetching and caching |
 | TanStack Router | 1.x | Type-safe routing |
 | TanStack Table | 9.x | Data tables |
-| Bootstrap | 5.3.x | Styling framework |
+| Astryx (`@astryxdesign/core`, `theme-matcha`) | 0.7.36 (exact) | Components and theme |
+| Bootstrap Icons | 1.x | Icon font |
 | Sass | - | CSS preprocessing |
 | Chart.js | 4.x | Data visualization (with react-chartjs-2) |
 | Vitest | 5.x | Unit tests |
@@ -62,7 +63,7 @@ Full-stack personal finance application with:
 ### CSS/Styling - CRITICAL RULES
 1. **Use `rem` or `em` units ONLY** - Never use `px` values
 2. **All custom CSS must be in CSS/SCSS files** - No inline styles in components
-3. **Prefer Bootstrap classes** over custom CSS where possible
+3. **Prefer Astryx components** (`@astryxdesign/core/<Name>`) over custom CSS. Shared wrappers are in `frontend/src/components/ui/`. Colours come from theme tokens (`--color-*`), so light and dark both work
 4. **Must be responsive** for all screen sizes - test at mobile, tablet, and desktop breakpoints
 
 CSS utilities are centralized in `frontend/src/styles/theme.scss`. Add new utility classes there instead of using inline styles.
@@ -82,6 +83,7 @@ CSS utilities are centralized in `frontend/src/styles/theme.scss`. Add new utili
 - API calls through services in `src/services/`
 - State management with Zustand stores in `src/stores/`
 - Forms using React Hook Form
+- **UI changes are not done until the backend serves them.** At the end of any story or task that changes the UI, build the frontend, serve that build from the backend, and check it loads there. The Vite dev server doesn't count
 
 ---
 

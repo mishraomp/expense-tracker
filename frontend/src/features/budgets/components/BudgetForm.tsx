@@ -1,4 +1,7 @@
-import { useId, useState } from 'react';
+import { Button } from '@astryxdesign/core/Button';
+import { HStack } from '@astryxdesign/core/Stack';
+import { InputField, SelectField } from '@/components/ui/Field';
+import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import {
   monthRange,
@@ -57,7 +60,6 @@ function refusal(amount: string, range: Range, year: number, others: Budget[]): 
 
 export function BudgetForm(props: BudgetFormProps) {
   const { name, year, budgets, editing, disabled, busy, onSave, onCancel } = props;
-  const id = useId();
   const [message, setMessage] = useState<string | null>(null);
   const period = editing ? periodOf(editing, year) : { type: 'yearly' as const, month: undefined };
   const { register, handleSubmit, control } = useForm<Values>({
@@ -91,7 +93,7 @@ export function BudgetForm(props: BudgetFormProps) {
 
   return (
     <form
-      className="row g-2 align-items-end mt-1"
+      className="budget-form"
       aria-label={`${editing ? 'Edit' : 'Add'} budget for ${name}`}
       noValidate
       onSubmit={handleSubmit(submit)}
@@ -99,74 +101,33 @@ export function BudgetForm(props: BudgetFormProps) {
         if (e.key === 'Escape' && !busy) onCancel();
       }}
     >
-      <div className="col-12 col-sm-auto">
-        <label htmlFor={`${id}-amount`} className="form-label">
-          Amount
-        </label>
-        <input
-          id={`${id}-amount`}
-          type="text"
-          inputMode="decimal"
-          className="form-control"
-          autoFocus
-          {...register('amount')}
-        />
-      </div>
-      <div className="col-12 col-sm-auto">
-        <label htmlFor={`${id}-type`} className="form-label">
-          Period
-        </label>
-        <select id={`${id}-type`} className="form-select" {...register('type')}>
-          <option value="yearly">Yearly</option>
-          <option value="monthly">Monthly</option>
-          <option value="custom">Custom</option>
-        </select>
-      </div>
+      <InputField label="Amount" inputMode="decimal" autoFocus {...register('amount')} />
+      <SelectField label="Period" {...register('type')}>
+        <option value="yearly">Yearly</option>
+        <option value="monthly">Monthly</option>
+        <option value="custom">Custom</option>
+      </SelectField>
       {type === 'monthly' && (
-        <div className="col-12 col-sm-auto">
-          <label htmlFor={`${id}-month`} className="form-label">
-            Month
-          </label>
-          <select id={`${id}-month`} className="form-select" {...register('month')}>
-            {MONTHS.map((month, i) => (
-              <option key={month} value={i + 1}>
-                {month}
-              </option>
-            ))}
-          </select>
-        </div>
+        <SelectField label="Month" {...register('month')}>
+          {MONTHS.map((month, i) => (
+            <option key={month} value={i + 1}>
+              {month}
+            </option>
+          ))}
+        </SelectField>
       )}
       {type === 'custom' && (
         <>
-          <div className="col-12 col-sm-auto">
-            <label htmlFor={`${id}-start`} className="form-label">
-              Start date
-            </label>
-            <input id={`${id}-start`} type="date" className="form-control" {...register('start')} />
-          </div>
-          <div className="col-12 col-sm-auto">
-            <label htmlFor={`${id}-end`} className="form-label">
-              End date
-            </label>
-            <input id={`${id}-end`} type="date" className="form-control" {...register('end')} />
-          </div>
+          <InputField label="Start date" type="date" {...register('start')} />
+          <InputField label="End date" type="date" {...register('end')} />
         </>
       )}
-      <div className="col-12 col-sm-auto d-flex gap-2">
-        <button type="submit" className="btn btn-primary" disabled={disabled}>
-          Save
-        </button>
-        <button
-          type="button"
-          className="btn btn-outline-secondary"
-          disabled={busy}
-          onClick={onCancel}
-        >
-          Cancel
-        </button>
-      </div>
+      <HStack gap={2}>
+        <Button label="Save" type="submit" variant="primary" isDisabled={disabled} />
+        <Button label="Cancel" variant="secondary" isDisabled={busy} onClick={onCancel} />
+      </HStack>
       {message && (
-        <div className="col-12 text-danger" role="alert">
+        <div className="budget-form__message text-over" role="alert">
           {message}
         </div>
       )}

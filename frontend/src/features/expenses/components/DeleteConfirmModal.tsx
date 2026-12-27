@@ -1,4 +1,4 @@
-import { createPortal } from 'react-dom';
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { toYYYYMMDD } from '@/services/date';
 
 interface DeleteConfirmModalProps {
@@ -24,49 +24,16 @@ export default function DeleteConfirmModal({
 
   const formatDate = (dateString: string) => toYYYYMMDD(dateString);
 
-  return createPortal(
-    <>
-      <div
-        className="modal show d-block z-modal"
-        tabIndex={-1}
-        role="dialog"
-        aria-labelledby="deleteModalLabel"
-        aria-modal="true"
-      >
-        <div className="modal-dialog" role="document">
-          <div className="modal-content">
-            <div className="modal-header">
-              <h5 className="modal-title" id="deleteModalLabel">
-                Confirm Delete
-              </h5>
-              <button
-                type="button"
-                className="btn-close"
-                onClick={onCancel}
-                aria-label="Close"
-              ></button>
-            </div>
-            <div className="modal-body">
-              <p>Are you sure you want to delete this expense?</p>
-              <div className="alert alert-warning">
-                <strong>{formatAmount(expenseAmount)}</strong> on{' '}
-                <strong>{formatDate(expenseDate)}</strong>
-              </div>
-              <p className="text-muted mb-0">This action cannot be undone.</p>
-            </div>
-            <div className="modal-footer">
-              <button type="button" className="btn btn-secondary" onClick={onCancel}>
-                Cancel
-              </button>
-              <button type="button" className="btn btn-danger" onClick={onConfirm} autoFocus>
-                Delete Expense
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="modal-backdrop show z-modal-backdrop"></div>
-    </>,
-    document.body,
+  return (
+    <AlertDialog
+      isOpen
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+      title="Confirm Delete"
+      description={`Delete the expense of ${formatAmount(expenseAmount)} on ${formatDate(expenseDate)}? This action cannot be undone.`}
+      actionLabel="Delete Expense"
+      onAction={onConfirm}
+    />
   );
 }

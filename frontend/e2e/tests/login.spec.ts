@@ -25,14 +25,14 @@ test.describe('Authentication and basic navigation', () => {
 
   test('navigate to Reports and back to Expenses', async ({ page }) => {
     // Click on Reports in navigation
-    await page.getByRole('link', { name: /reports/i }).click();
+    await page.getByRole('link', { name: 'Reports', exact: true }).click();
 
     // Verify we're on the reports page
     await expect(page).toHaveURL(/\/reports/);
-    await expect(page.getByRole('heading', { name: /reports/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /reports/i, level: 1 })).toBeVisible();
 
     // Navigate back to Expenses (home/index)
-    await page.getByRole('link', { name: /expenses/i }).click();
+    await page.getByRole('link', { name: 'Expenses', exact: true }).click();
 
     // Verify we're back on main page with expenses (exact match)
     await expect(page.getByRole('heading', { name: 'Expenses', exact: true })).toBeVisible();

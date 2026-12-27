@@ -1,3 +1,4 @@
+import { Banner } from '@astryxdesign/core/Banner';
 import { Line } from 'react-chartjs-2';
 import type { SpendingOverTimePoint } from '../types/reports.types';
 import { fillBuckets } from './charts/chartData';
@@ -10,11 +11,7 @@ interface SpendingOverTimeChartProps {
 
 export const SpendingOverTimeChart = ({ data, interval }: SpendingOverTimeChartProps) => {
   if (data.length === 0) {
-    return (
-      <div className="alert alert-info" role="alert">
-        No data available for the selected range.
-      </div>
-    );
+    return <Banner status="info" title="No data available for the selected range." />;
   }
 
   const points = fillBuckets(data, interval);

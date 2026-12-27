@@ -1,4 +1,11 @@
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { Center } from '@astryxdesign/core/Center';
+import { Heading } from '@astryxdesign/core/Heading';
+import { VStack } from '@astryxdesign/core/Stack';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { useAuthStore } from '@/stores/auth';
 
 interface SignInForm {
@@ -9,7 +16,9 @@ interface SignInForm {
 export function SignInPage() {
   const signIn = useAuthStore((state) => state.signIn);
   const error = useAuthStore((state) => state.error);
-  const { register, handleSubmit, resetField, setFocus, formState } = useForm<SignInForm>();
+  const { control, handleSubmit, resetField, setFocus, formState } = useForm<SignInForm>({
+    defaultValues: { email: '', password: '' },
+  });
   const { errors, isSubmitting } = formState;
 
   const onSubmit = handleSubmit(async ({ email, password }) => {
@@ -20,61 +29,64 @@ export function SignInPage() {
   });
 
   return (
-    <main className="container min-vh-100 d-flex align-items-center justify-content-center py-4">
-      <div className="card shadow-sm col-12 col-sm-9 col-md-7 col-lg-5 col-xl-4">
-        <div className="card-body p-4">
-          <h1 className="h4 mb-4">Sign in to Expense Tracker</h1>
-          {error && (
-            <div className="alert alert-danger" role="alert">
-              {error}
-            </div>
-          )}
-          <form onSubmit={onSubmit} noValidate>
-            <div className="mb-3">
-              <label htmlFor="sign-in-email" className="form-label">
-                Email
-              </label>
-              <input
-                id="sign-in-email"
-                type="email"
-                autoComplete="username"
-                autoFocus
-                className={`form-control ${errors.email ? 'is-invalid' : ''}`}
-                aria-invalid={!!errors.email}
-                aria-describedby={errors.email ? 'sign-in-email-error' : undefined}
-                {...register('email', { required: 'Enter your email' })}
-              />
-              {errors.email && (
-                <div id="sign-in-email-error" className="invalid-feedback">
-                  {errors.email.message}
-                </div>
-              )}
-            </div>
-            <div className="mb-4">
-              <label htmlFor="sign-in-password" className="form-label">
-                Password
-              </label>
-              <input
-                id="sign-in-password"
-                type="password"
-                autoComplete="current-password"
-                className={`form-control ${errors.password ? 'is-invalid' : ''}`}
-                aria-invalid={!!errors.password}
-                aria-describedby={errors.password ? 'sign-in-password-error' : undefined}
-                {...register('password', { required: 'Enter your password' })}
-              />
-              {errors.password && (
-                <div id="sign-in-password-error" className="invalid-feedback">
-                  {errors.password.message}
-                </div>
-              )}
-            </div>
-            <button type="submit" className="btn btn-primary w-100" disabled={isSubmitting}>
-              {isSubmitting ? 'Signing in...' : 'Sign in'}
-            </button>
-          </form>
-        </div>
-      </div>
-    </main>
+    <Center height="100dvh">
+      <main className="sign-in">
+        <Card padding={6}>
+          <VStack gap={4}>
+            <Heading level={1}>Sign in to Expense Tracker</Heading>
+            {error && <Banner role="alert" status="error" title={error} />}
+            <form onSubmit={onSubmit} noValidate>
+              <VStack gap={4}>
+                <Controller
+                  name="email"
+                  control={control}
+                  rules={{ required: 'Enter your email' }}
+                  render={({ field }) => (
+                    <TextInput
+                      ref={field.ref}
+                      label="Email"
+                      type="email"
+                      autoComplete="username"
+                      hasAutoFocus
+                      value={field.value}
+                      onChange={field.onChange}
+                      status={
+                        errors.email ? { type: 'error', message: errors.email.message } : undefined
+                      }
+                    />
+                  )}
+                />
+                <Controller
+                  name="password"
+                  control={control}
+                  rules={{ required: 'Enter your password' }}
+                  render={({ field }) => (
+                    <TextInput
+                      ref={field.ref}
+                      label="Password"
+                      type="password"
+                      autoComplete="current-password"
+                      value={field.value}
+                      onChange={field.onChange}
+                      status={
+                        errors.password
+                          ? { type: 'error', message: errors.password.message }
+                          : undefined
+                      }
+                    />
+                  )}
+                />
+                <Button
+                  type="submit"
+                  variant="primary"
+                  label={isSubmitting ? 'Signing in...' : 'Sign in'}
+                  isDisabled={isSubmitting}
+                />
+              </VStack>
+            </form>
+          </VStack>
+        </Card>
+      </main>
+    </Center>
   );
 }

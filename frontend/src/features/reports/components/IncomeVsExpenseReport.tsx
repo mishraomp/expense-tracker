@@ -1,3 +1,8 @@
+import { Banner } from '@astryxdesign/core/Banner';
+import { Spinner } from '@astryxdesign/core/Spinner';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Text } from '@astryxdesign/core/Text';
+import { SelectField } from '@/components/ui/Field';
 import { toYYYYMMDD } from '@/services/date';
 import { useMemo, useState, useCallback } from 'react';
 import { useIncomeVsExpense, useTotalBudget, useBudgetedExpenses } from '../hooks/useReports';
@@ -67,21 +72,14 @@ export const IncomeVsExpenseReport = () => {
       }));
   }, [query.data, selectedMonth]);
 
-  if (query.isLoading) {
-    return (
-      <div className="d-flex justify-content-center p-5">
-        <div className="spinner-border text-primary" role="status">
-          <span className="visually-hidden">Loading...</span>
-        </div>
-      </div>
-    );
-  }
+  if (query.isLoading) return <Spinner label="Loading..." />;
 
   if (query.isError) {
     return (
-      <div className="alert alert-danger" role="alert">
-        Error loading report: {query.error?.message || 'Unknown error'}
-      </div>
+      <Banner
+        status="error"
+        title={`Error loading report: ${query.error?.message || 'Unknown error'}`}
+      />
     );
   }
 
@@ -89,113 +87,60 @@ export const IncomeVsExpenseReport = () => {
     return null;
   }
 
+  const figures = [
+    { label: `Total Income (${selectedYear})`, value: query.data.totalIncome },
+    { label: `Total Expenses (${selectedYear})`, value: query.data.totalExpenses },
+    { label: `Total Budget (${selectedYear})`, value: totalBudget },
+    { label: 'Remaining Budget', value: remainingBudget },
+    { label: 'Probable Savings', value: probableSavings },
+  ];
+
   return (
-    <>
-      <div className="row align-items-end mb-3">
-        <div className="col">
-          <div className="small text-muted">Year</div>
-          <select
-            className="form-select"
-            value={selectedYear}
-            onChange={(e) => {
-              setSelectedYear(Number(e.target.value));
-              setSelectedMonth(null);
-            }}
-            aria-label="Select report year"
-          >
-            {yearOptions.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+    <VStack gap={4}>
+      <HStack>
+        <SelectField
+          label="Select report year"
+          value={selectedYear}
+          onChange={(e) => {
+            setSelectedYear(Number(e.target.value));
+            setSelectedMonth(null);
+          }}
+        >
+          {yearOptions.map((y) => (
+            <option key={y} value={y}>
+              {y}
+            </option>
+          ))}
+        </SelectField>
+      </HStack>
 
-      <div className="row mb-2 g-2">
-        {/* Make summary cards responsive: 5 cards across on large screens */}
-        <div className="col-6 col-md-4 col-lg">
-          <div className="card p-3 h-100">
-            <div className="text-muted small">Total Income ({selectedYear})</div>
-            <h5 className="mb-0">
+      <dl className="figure-row">
+        {figures.map((figure) => (
+          <div key={figure.label}>
+            <dt className="text-subtle">{figure.label}</dt>
+            <dd className={`figure ${figure.value < 0 ? 'text-over' : ''}`}>
               $
-              {query.data.totalIncome.toLocaleString(undefined, {
+              {figure.value.toLocaleString(undefined, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
               })}
-            </h5>
+            </dd>
           </div>
-        </div>
-        <div className="col-6 col-md-4 col-lg">
-          <div className="card p-3 h-100">
-            <div className="text-muted small">Total Expenses ({selectedYear})</div>
-            <h5 className="mb-0">
-              $
-              {query.data.totalExpenses.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </h5>
-          </div>
-        </div>
-        <div className="col-6 col-md-4 col-lg">
-          <div className="card p-3 h-100">
-            <div className="text-muted small">Total Budget ({selectedYear})</div>
-            <h5 className="mb-0">
-              $
-              {totalBudget.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </h5>
-          </div>
-        </div>
-        <div className="col-6 col-md-6 col-lg">
-          <div className="card p-3 h-100">
-            <div className="text-muted small">Remaining Budget</div>
-            <h5 className={`mb-0 ${remainingBudget < 0 ? 'text-danger' : ''}`}>
-              $
-              {remainingBudget.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </h5>
-          </div>
-        </div>
-        <div className="col-12 col-md-6 col-lg">
-          <div className="card p-3 h-100">
-            <div className="text-muted small">Probable Savings</div>
-            <h5 className={`mb-0 ${probableSavings < 0 ? 'text-danger' : 'text-success'}`}>
-              $
-              {probableSavings.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </h5>
-          </div>
-        </div>
-      </div>
+        ))}
+      </dl>
 
-      <div className="card">
-        <div className="card-body">
-          {/* Chart container — swap between bar chart and pie chart when a month is selected */}
-          <div className="report-chart-container min-h-22">
-            <IncomeVsExpenseChart report={query.data} onMonthClick={onMonthClick} />
-          </div>
-          <SubcategoryBreakdownModal
-            isOpen={Boolean(selectedMonth)}
-            data={subcategoryForMonth}
-            month={selectedMonth}
-            onClose={() => setSelectedMonth(null)}
-          />
-          {!selectedMonth && (
-            <div className="small text-muted mt-2">
-              Click a month to view expense breakdown by subcategory.
-            </div>
-          )}
-          {/* NOTE: selectedMonth's breakdown appears inline above. Delete the bottom pane. */}
-        </div>
+      <div className="report-chart-container min-h-22">
+        <IncomeVsExpenseChart report={query.data} onMonthClick={onMonthClick} />
       </div>
-    </>
+      <SubcategoryBreakdownModal
+        isOpen={Boolean(selectedMonth)}
+        data={subcategoryForMonth}
+        month={selectedMonth}
+        onClose={() => setSelectedMonth(null)}
+      />
+      {!selectedMonth && (
+        <Text type="supporting">Click a month to view expense breakdown by subcategory.</Text>
+      )}
+    </VStack>
   );
 };

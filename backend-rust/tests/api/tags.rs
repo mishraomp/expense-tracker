@@ -25,7 +25,12 @@ async fn create() {
     let made = api.post("/tags", json!({ "name": "  Trip  ", "colorCode": "#112233" })).await;
     assert_eq!((made.status, &made.body["name"], &made.body["colorCode"]), (201, &json!("Trip"), &json!("#112233")));
     let plain = api.post("/tags", json!({ "name": "Plain" })).await;
-    assert_eq!((plain.status, &plain.body["colorCode"]), (201, &json!(null)));
+    assert_eq!(plain.status, 201);
+    let colour = plain.body["colorCode"].as_str().expect("a tag made without a colour gets one");
+    assert!(
+        colour.len() == 7 && colour.starts_with('#') && colour[1..].chars().all(|c| c.is_ascii_hexdigit()),
+        "{colour}"
+    );
     assert_eq!(api.post("/tags", json!({ "name": "COSTCO" })).await.status, 409);
 }
 

@@ -66,7 +66,7 @@ expense-tracker/
 ---
 ## 4. Tech Stack
 - Backend: Rust, axum, sqlx, PostgreSQL 19, Flyway
-- Frontend: React 19, TypeScript, Vite, TanStack Query/Table/Router, React Hook Form, Bootstrap 5, Sass, Chart.js
+- Frontend: React 19, TypeScript, Vite, TanStack Query/Table/Router, React Hook Form, Astryx design system (Matcha theme), Sass, Chart.js
 - Dev Tools: Podman or Docker Compose
 
 ---
@@ -200,7 +200,7 @@ The API tests need their own PostgreSQL server, see `backend-rust/README.md`.
 
 ---
 ## 14. Accessibility & UI
-- UI uses Bootstrap + custom Sass utilities in `frontend/src/styles/theme.scss`.
+- UI uses Astryx components + custom Sass utilities in `frontend/src/styles/theme.scss`.
 - ARIA attributes and keyboard focus handling for dialogs.
 
 ---

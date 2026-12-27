@@ -1,4 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { AppDialog } from '@/components/ui/AppDialog';
 
 interface PreviewModalProps {
   isOpen: boolean;
@@ -12,120 +15,42 @@ interface PreviewModalProps {
 }
 
 export default function PreviewModal({ isOpen, onClose, attachment }: PreviewModalProps) {
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const modalRef = useRef<HTMLDivElement>(null);
-
-  // Focus trap and keyboard handling
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-
-      // Focus trap
-      if (e.key === 'Tab' && modalRef.current) {
-        const focusableElements = modalRef.current.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-        );
-        const firstElement = focusableElements[0];
-        const lastElement = focusableElements[focusableElements.length - 1];
-
-        if (e.shiftKey && document.activeElement === firstElement) {
-          e.preventDefault();
-          lastElement?.focus();
-        } else if (!e.shiftKey && document.activeElement === lastElement) {
-          e.preventDefault();
-          firstElement?.focus();
-        }
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    closeButtonRef.current?.focus();
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onClose]);
-
   if (!isOpen || !attachment) return null;
 
   const isPDF = attachment.mimeType === 'application/pdf';
   const isImage = attachment.mimeType.startsWith('image/');
 
   return (
-    <div
-      className="modal show d-block modal-backdrop-custom"
-      tabIndex={-1}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="preview-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="modal-dialog modal-xl" ref={modalRef}>
-        <div className="modal-content">
-          <div className="modal-header">
-            <h5 className="modal-title" id="preview-modal-title">
-              {attachment.originalFilename}
-            </h5>
-            <button
-              type="button"
-              className="btn-close"
-              aria-label="Close preview"
-              onClick={onClose}
-              ref={closeButtonRef}
-            ></button>
-          </div>
-          <div className="modal-body min-h-31">
-            {isPDF && (
-              <iframe
-                src={`${attachment.webViewLink}#embedded=true`}
-                className="preview-iframe"
-                title={`Preview of ${attachment.originalFilename}`}
-              />
-            )}
-            {isImage && (
-              <div className="text-center">
-                <img
-                  src={attachment.webViewLink}
-                  alt={attachment.originalFilename}
-                  className="img-fluid preview-image"
-                />
-              </div>
-            )}
-            {!isPDF && !isImage && (
-              <div className="alert alert-info">
-                <p>Preview not available for this file type.</p>
-                <a
-                  href={attachment.webViewLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-primary"
-                >
-                  Open in Google Drive
-                </a>
-              </div>
-            )}
-          </div>
-          <div className="modal-footer">
-            <a
-              href={attachment.webViewLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-primary"
-            >
-              Open in New Tab
-            </a>
-            <button type="button" className="btn btn-secondary" onClick={onClose}>
-              Close
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <AppDialog isOpen onClose={onClose} title={attachment.originalFilename} width="64rem">
+      <VStack gap={3}>
+        {isPDF && (
+          <iframe
+            src={`${attachment.webViewLink}#embedded=true`}
+            className="preview-iframe"
+            title={`Preview of ${attachment.originalFilename}`}
+          />
+        )}
+        {isImage && (
+          <img
+            src={attachment.webViewLink}
+            alt={attachment.originalFilename}
+            className="preview-image"
+          />
+        )}
+        {!isPDF && !isImage && (
+          <Banner status="info" title="Preview not available for this file type." />
+        )}
+        <HStack justify="end" gap={2}>
+          <Button
+            label="Open in New Tab"
+            variant="primary"
+            href={attachment.webViewLink}
+            target="_blank"
+            rel="noopener noreferrer"
+          />
+          <Button label="Close" variant="secondary" onClick={onClose} />
+        </HStack>
+      </VStack>
+    </AppDialog>
   );
 }

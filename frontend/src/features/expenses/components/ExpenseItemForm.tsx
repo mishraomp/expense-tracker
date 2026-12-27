@@ -1,3 +1,4 @@
+import { Button } from '@astryxdesign/core/Button';
 import { useForm } from 'react-hook-form';
 import type { CreateExpenseItemInput } from '../types/expense-item.types';
 import type { Category } from '../types/expense.types';
@@ -123,15 +124,15 @@ export default function ExpenseItemForm({
   };
 
   return (
-    <div className="p-2 bg-light rounded border" onKeyDown={handleKeyDown}>
-      <div className="row g-2 align-items-end">
-        <div className="col-lg-2 col-md-3">
-          <label htmlFor="itemName" className="form-label small mb-1">
-            Item Name <span className="text-danger">*</span>
+    <div className="inset" onKeyDown={handleKeyDown}>
+      <div className="item-grid">
+        <div className="field">
+          <label htmlFor="itemName" className="field__label">
+            Item Name <span className="text-over">*</span>
           </label>
           <input
             type="text"
-            className={`form-control form-control-sm ${errors.name ? 'is-invalid' : ''}`}
+            className="field__control"
             id="itemName"
             placeholder="e.g., tshirt"
             disabled={disabled}
@@ -140,24 +141,24 @@ export default function ExpenseItemForm({
               maxLength: { value: 200, message: 'Max 200 characters' },
             })}
           />
-          {errors.name && <div className="invalid-feedback">{errors.name.message}</div>}
+          {errors.name && <div className="field__error">{errors.name.message}</div>}
         </div>
 
-        <div className="col-lg-2 col-md-2">
-          <label htmlFor="itemAmount" className="form-label small mb-1">
-            Amount <span className="text-danger">*</span>
+        <div className="field">
+          <label htmlFor="itemAmount" className="field__label">
+            Amount <span className="text-over">*</span>
             {remainingBudget !== undefined && (
-              <span className={`ms-1 ${remainingBudget <= 0 ? 'text-danger' : 'text-muted'}`}>
+              <span className={remainingBudget <= 0 ? 'text-over' : 'text-subtle'}>
+                {' '}
                 (${remainingBudget.toFixed(2)} left)
               </span>
             )}
           </label>
-          <div className="input-group input-group-sm">
-            <span className="input-group-text">$</span>
+          <div>
             <input
               type="number"
               step="0.01"
-              className={`form-control ${errors.amount || wouldExceedBudget ? 'is-invalid' : ''}`}
+              className="field__control"
               id="itemAmount"
               placeholder="0.00"
               disabled={disabled || remainingBudget === 0}
@@ -167,19 +168,19 @@ export default function ExpenseItemForm({
                 valueAsNumber: true,
               })}
             />
-            {errors.amount && <div className="invalid-feedback">{errors.amount.message}</div>}
+            {errors.amount && <div className="field__error">{errors.amount.message}</div>}
             {wouldExceedBudget && !errors.amount && (
-              <div className="invalid-feedback d-block">Exceeds remaining budget</div>
+              <div className="field__error">Exceeds remaining budget</div>
             )}
           </div>
         </div>
 
-        <div className="col-lg-2 col-md-2">
-          <label htmlFor="itemCategory" className="form-label small mb-1">
+        <div className="field">
+          <label htmlFor="itemCategory" className="field__label">
             Category
           </label>
           <select
-            className="form-select form-select-sm"
+            className="field__control"
             id="itemCategory"
             disabled={disabled}
             {...register('categoryId')}
@@ -193,7 +194,7 @@ export default function ExpenseItemForm({
           </select>
         </div>
 
-        <div className="col-lg-2 col-md-2">
+        <div className="field">
           <SubcategorySelector
             categoryId={selectedCategoryId || defaultCategoryId}
             value={watch('subcategoryId') || ''}
@@ -205,13 +206,13 @@ export default function ExpenseItemForm({
           />
         </div>
 
-        <div className="col-lg-1 col-md-1">
-          <label htmlFor="itemNotes" className="form-label small mb-1">
+        <div className="field">
+          <label htmlFor="itemNotes" className="field__label">
             Notes
           </label>
           <input
             type="text"
-            className="form-control form-control-sm"
+            className="field__control"
             id="itemNotes"
             placeholder=""
             disabled={disabled}
@@ -222,53 +223,47 @@ export default function ExpenseItemForm({
           />
         </div>
 
-        <div className="col-lg-2 col-md-2">
-          <label className="form-label small mb-1 text-center d-block">Tax</label>
-          <div className="d-flex justify-content-center gap-2">
-            <div className="form-check mb-0" title="GST 5%">
+        <div className="field">
+          <span className="field__label">Tax</span>
+          <div className="checks">
+            <div className="check" title="GST 5%">
               <input
-                className="form-check-input"
                 type="checkbox"
                 id="itemGstApplicable"
                 disabled={disabled}
                 {...register('gstApplicable')}
               />
-              <label className="form-check-label small" htmlFor="itemGstApplicable">
-                GST
-              </label>
+              <label htmlFor="itemGstApplicable">GST</label>
             </div>
-            <div className="form-check mb-0" title="PST 7%">
+            <div className="check" title="PST 7%">
               <input
-                className="form-check-input"
                 type="checkbox"
                 id="itemPstApplicable"
                 disabled={disabled}
                 {...register('pstApplicable')}
               />
-              <label className="form-check-label small" htmlFor="itemPstApplicable">
-                PST
-              </label>
+              <label htmlFor="itemPstApplicable">PST</label>
             </div>
           </div>
         </div>
 
-        <div className="col-lg-1 col-md-auto">
-          <label className="form-label small mb-1 d-none d-lg-block">&nbsp;</label>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm w-50"
-            disabled={disabled || wouldExceedBudget || remainingBudget === 0}
-            title={
+        <div className="field">
+          <Button
+            label="Add item"
+            variant="primary"
+            size="sm"
+            isIconOnly
+            icon={<i className="bi bi-plus-lg" aria-hidden="true" />}
+            isDisabled={disabled || wouldExceedBudget || remainingBudget === 0}
+            tooltip={
               wouldExceedBudget
                 ? 'Amount exceeds remaining budget'
                 : remainingBudget === 0
                   ? 'No budget remaining'
                   : 'Add item'
             }
-            onClick={handleAddItem}
-          >
-            <i className="bi bi-plus-lg"></i>
-          </button>
+            onClick={() => void handleAddItem()}
+          />
         </div>
       </div>
     </div>

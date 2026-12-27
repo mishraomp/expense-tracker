@@ -1,3 +1,4 @@
+import { Banner } from '@astryxdesign/core/Banner';
 import type { SubcategoryBreakdownItem } from '../types/reports.types';
 import { colorAt } from './charts/chartSetup';
 import { DoughnutWithLegend } from './charts/DoughnutWithLegend';
@@ -13,9 +14,10 @@ export const SubcategoryBreakdownChart = ({
 }: SubcategoryBreakdownChartProps) => {
   if (data.length === 0) {
     return (
-      <div className="alert alert-info" role="alert">
-        No subcategory spending data available for the selected range.
-      </div>
+      <Banner
+        status="info"
+        title="No subcategory spending data available for the selected range."
+      />
     );
   }
 
@@ -24,7 +26,7 @@ export const SubcategoryBreakdownChart = ({
   return (
     <>
       {/* SubcategoryBreakdownModal points aria-describedby at this id. */}
-      <p id="pie-desc" className="visually-hidden">
+      <p id="pie-desc" className="sr-only">
         {description}
       </p>
       <DoughnutWithLegend

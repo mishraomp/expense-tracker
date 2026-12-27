@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios';
-import { toast } from 'react-toastify';
+import { toast } from '@/components/ui/toast';
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { queryClient } from '@/services/queryClient';

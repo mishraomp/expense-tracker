@@ -1,3 +1,4 @@
+import { Button } from '@astryxdesign/core/Button';
 import { formatMoney } from '../lib/rollup';
 
 export interface BudgetLineProps {
@@ -38,11 +39,11 @@ export function BudgetLine({
     <div className="budget-line">
       <span className="budget-line__label">{label}</span>
       {spent === undefined ? (
-        <span className="text-muted">{unavailable ? 'unavailable' : 'loading'}</span>
+        <span className="text-subtle">{unavailable ? 'unavailable' : 'loading'}</span>
       ) : (
         <>
           <div
-            className="progress budget-line__bar"
+            className="meter budget-line__bar"
             role="progressbar"
             aria-label={`${name} ${label}`}
             aria-valuemin={0}
@@ -50,37 +51,35 @@ export function BudgetLine({
             aria-valuenow={percentUsed(spent, budget)}
           >
             <div
-              className={`progress-bar ${over ? 'bg-danger' : ''}`}
+              className={`meter__fill ${over ? 'meter__fill--over' : ''}`}
               style={{ width: `${percentUsed(spent, budget)}%` }}
             />
           </div>
           <span>{`${formatMoney(spent)} / ${formatMoney(budget)}`}</span>
-          {over && (
-            <span className="text-danger fw-semibold">{`over ${formatMoney(spent - budget)}`}</span>
-          )}
+          {over && <span className="text-over">{`over ${formatMoney(spent - budget)}`}</span>}
         </>
       )}
-      {note && <span className="text-muted small">{note}</span>}
+      {note && <span className="text-subtle">{note}</span>}
       {onEdit && onClear && (
-        <span className="d-flex gap-1 ms-auto">
-          <button
-            type="button"
-            className="btn btn-outline-secondary btn-sm"
-            aria-label={`Edit ${name} ${label}`}
-            disabled={disabled}
+        <span className="budget-line__actions">
+          <Button
+            label={`Edit ${name} ${label}`}
+            variant="ghost"
+            size="sm"
+            isDisabled={disabled}
             onClick={onEdit}
           >
             Edit
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline-danger btn-sm"
-            aria-label={`Clear ${name} ${label}`}
-            disabled={disabled}
+          </Button>
+          <Button
+            label={`Clear ${name} ${label}`}
+            variant="ghost"
+            size="sm"
+            isDisabled={disabled}
             onClick={onClear}
           >
             Clear
-          </button>
+          </Button>
         </span>
       )}
     </div>
