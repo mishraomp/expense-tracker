@@ -1,3 +1,5 @@
+import { Button } from '@astryxdesign/core/Button';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
 import type { CreateExpenseItemInput } from '../types/expense-item.types';
 import type { Category } from '../types/expense.types';
 
@@ -43,29 +45,29 @@ export default function ExpenseItemList({
   const totalWithTax = totalAmount + totalTax;
 
   return (
-    <div className="mt-2">
-      <div className="d-flex justify-content-between align-items-center mb-2">
-        <small className="text-muted fw-semibold">Items ({items.length})</small>
-        <div className="text-end">
+    <VStack gap={2}>
+      <HStack justify="between" vAlign="center" gap={2}>
+        <small className="text-subtle strong">Items ({items.length})</small>
+        <div className="num">
           {totalTax > 0 && (
-            <small className="text-muted d-block">
+            <div className="text-subtle">
               Subtotal: <strong>${totalAmount.toFixed(2)}</strong> + Tax:{' '}
               <strong>${totalTax.toFixed(2)}</strong>
-            </small>
+            </div>
           )}
-          <small className={totalTax > 0 ? 'text-success fw-semibold' : 'text-muted'}>
+          <div>
             Total: <strong>${(totalTax > 0 ? totalWithTax : totalAmount).toFixed(2)}</strong>
-          </small>
+          </div>
         </div>
-      </div>
-      <div className="table-responsive">
-        <table className="table table-sm table-borderless mb-0 expense-item-table">
-          <thead className="table-light">
+      </HStack>
+      <div className="scroll-x stack-table">
+        <table className="data-table expense-item-table">
+          <thead>
             <tr>
               <th className="col-name">Name</th>
-              <th className="col-amount text-end">Amount</th>
-              <th className="col-tax text-end">Tax</th>
-              <th className="col-total text-end">Total</th>
+              <th className="col-amount num">Amount</th>
+              <th className="col-tax num">Tax</th>
+              <th className="col-total num">Total</th>
               <th className="col-category">Category</th>
               <th className="col-notes">Notes</th>
               <th className="col-actions"></th>
@@ -80,43 +82,45 @@ export default function ExpenseItemList({
 
               return (
                 <tr key={index}>
-                  <td className="text-truncate cell-truncate-md" title={item.name}>
+                  <td data-label="Name" title={item.name}>
                     {item.name}
                   </td>
-                  <td className="text-end">${item.amount.toFixed(2)}</td>
-                  <td className="text-end small">
+                  <td data-label="Amount" className="num">
+                    ${item.amount.toFixed(2)}
+                  </td>
+                  <td data-label="Tax" className="num">
                     {itemTax > 0 ? (
-                      <span className="text-success fw-semibold">${itemTax.toFixed(2)}</span>
+                      <span className="strong">${itemTax.toFixed(2)}</span>
                     ) : (
-                      <span className="text-muted">-</span>
+                      <span className="text-subtle">-</span>
                     )}
                   </td>
-                  <td className="text-end">
+                  <td data-label="Total" className="num">
                     {itemTax > 0 ? (
-                      <span className="text-success fw-bold">${itemTotal.toFixed(2)}</span>
+                      <span className="strong">${itemTotal.toFixed(2)}</span>
                     ) : (
                       <span>${item.amount.toFixed(2)}</span>
                     )}
                   </td>
-                  <td className="text-truncate cell-truncate-sm">
-                    {getCategoryName(item.categoryId)}
-                  </td>
+                  <td data-label="Category">{getCategoryName(item.categoryId)}</td>
                   <td
-                    className="text-truncate text-muted small cell-truncate-md"
+                    data-label="Notes"
+                    className="truncate text-subtle cell-truncate-md"
                     title={item.notes || ''}
                   >
                     {item.notes || '-'}
                   </td>
-                  <td className="text-end">
-                    <button
-                      type="button"
-                      className="btn btn-link btn-sm text-danger p-0"
+                  <td className="num">
+                    <Button
+                      label="Remove item"
+                      tooltip="Remove item"
+                      variant="ghost"
+                      size="sm"
+                      isIconOnly
+                      icon={<i className="bi bi-x-circle" aria-hidden="true" />}
                       onClick={() => onRemoveItem(index)}
-                      disabled={disabled}
-                      title="Remove item"
-                    >
-                      <i className="bi bi-x-circle"></i>
-                    </button>
+                      isDisabled={disabled}
+                    />
                   </td>
                 </tr>
               );
@@ -124,6 +128,6 @@ export default function ExpenseItemList({
           </tbody>
         </table>
       </div>
-    </div>
+    </VStack>
   );
 }

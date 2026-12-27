@@ -13,7 +13,6 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL || 'http://localhost:3000',
     headless: true,
     ignoreHTTPSErrors: true,
-    viewport: { width: 1280, height: 720 },
     actionTimeout: 15_000,
     navigationTimeout: 30_000,
     // Artifacts: screenshots on failure, traces on first retry, video on first retry
@@ -24,7 +23,13 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      // Wide enough for the expenses table; narrower windows show cards.
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: 'phone',
+      testMatch: /layout\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
     },
   ],
   outputDir: join('..', 'test-results'),

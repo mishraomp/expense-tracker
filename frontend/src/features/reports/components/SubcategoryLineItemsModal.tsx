@@ -1,3 +1,17 @@
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Spinner } from '@astryxdesign/core/Spinner';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
+import { AppDialog } from '@/components/ui/AppDialog';
 import { useSubcategoryLineItems } from '../hooks/useReports';
 import type { SubcategoryBreakdownItem } from '../types/reports.types';
 import Decimal from 'decimal.js';
@@ -26,102 +40,77 @@ export const SubcategoryLineItemsModal = ({
   if (!isOpen || !subcategory) return null;
 
   return (
-    <div
-      className="modal modal-slide show d-block modal-backdrop-custom"
-      aria-modal="true"
-      role="dialog"
-      aria-labelledby="subcategoryLineItemsLabel"
+    <AppDialog
+      isOpen
+      onClose={onClose}
+      title={`${subcategory.subcategoryName} (${subcategory.categoryName})`}
+      width="48rem"
     >
-      <div className="modal-dialog modal-lg modal-dialog-scrollable">
-        <div className="modal-content">
-          <div className="modal-header">
-            <h5 className="modal-title" id="subcategoryLineItemsLabel">
-              <span
-                className="badge me-2"
-                style={{ backgroundColor: subcategory.colorCode || '#6c757d' }}
-              >
-                &nbsp;
+      <VStack gap={3}>
+        {query.isLoading && <Spinner label="Loading..." />}
+        {query.isError && (
+          <Banner
+            status="error"
+            title={`Error loading line items: ${query.error?.message || 'Unknown error'}`}
+          />
+        )}
+        {query.isSuccess && query.data.items.length === 0 && (
+          <Banner
+            status="info"
+            title="No line items found for this subcategory. Line items are only shown when expenses have been itemized with specific subcategories."
+          />
+        )}
+        {query.isSuccess && query.data.items.length > 0 && (
+          <>
+            <div className="total-line">
+              <strong>Total:</strong>{' '}
+              <span className="strong">${new Decimal(query.data.total).toFixed(2)}</span>
+              <span className="text-subtle">
+                ({query.data.items.length} line item
+                {query.data.items.length !== 1 ? 's' : ''})
               </span>
-              {subcategory.subcategoryName}
-              <small className="text-muted ms-2">({subcategory.categoryName})</small>
-            </h5>
-            <button
-              type="button"
-              className="btn-close"
-              aria-label="Close"
-              onClick={onClose}
-            ></button>
-          </div>
-          <div className="modal-body">
-            {query.isLoading && (
-              <div className="d-flex justify-content-center p-5">
-                <div className="spinner-border text-primary" role="status">
-                  <span className="visually-hidden">Loading...</span>
-                </div>
+            </div>
+            <div className="scroll-x">
+              <div className="stack-table">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHeaderCell>Date</TableHeaderCell>
+                      <TableHeaderCell>Item Name</TableHeaderCell>
+                      <TableHeaderCell className="num">Amount</TableHeaderCell>
+                      <TableHeaderCell>From Expense</TableHeaderCell>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {query.data.items.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell data-label="Date" className="nowrap">
+                          {item.expenseDate}
+                        </TableCell>
+                        <TableCell data-label="Item Name" className="strong">
+                          {item.name}
+                        </TableCell>
+                        <TableCell data-label="Amount" className="num">
+                          ${new Decimal(item.amount).toFixed(2)}
+                        </TableCell>
+                        <TableCell data-label="From Expense" className="text-subtle">
+                          {item.expenseDescription || '(No description)'}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
-            )}
-            {query.isError && (
-              <div className="alert alert-danger" role="alert">
-                Error loading line items: {query.error?.message || 'Unknown error'}
-              </div>
-            )}
-            {query.isSuccess && query.data.items.length === 0 && (
-              <div className="alert alert-info" role="alert">
-                No line items found for this subcategory. Line items are only shown when expenses
-                have been itemized with specific subcategories.
-              </div>
-            )}
-            {query.isSuccess && query.data.items.length > 0 && (
-              <>
-                <div className="alert alert-light mb-3">
-                  <strong>Total:</strong>{' '}
-                  <span className="text-success fw-bold">
-                    ${new Decimal(query.data.total).toFixed(2)}
-                  </span>
-                  <span className="text-muted ms-2">
-                    ({query.data.items.length} line item
-                    {query.data.items.length !== 1 ? 's' : ''})
-                  </span>
-                </div>
-                <div className="table-responsive">
-                  <table className="table table-sm table-hover align-middle">
-                    <thead className="table-light">
-                      <tr>
-                        <th>Date</th>
-                        <th>Item Name</th>
-                        <th className="text-end">Amount</th>
-                        <th>From Expense</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {query.data.items.map((item) => (
-                        <tr key={item.id}>
-                          <td className="text-nowrap">{item.expenseDate}</td>
-                          <td className="fw-medium">{item.name}</td>
-                          <td className="text-end text-nowrap">
-                            ${new Decimal(item.amount).toFixed(2)}
-                          </td>
-                          <td className="text-muted small">
-                            {item.expenseDescription || '(No description)'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-          </div>
-          <div className="modal-footer">
-            <span className="text-muted small me-auto">
-              Date range: {startDate} to {endDate}
-            </span>
-            <button className="btn btn-sm btn-outline-secondary" onClick={onClose}>
-              Close
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+            </div>
+          </>
+        )}
+        <HStack justify="between" vAlign="center" gap={2} wrap="wrap">
+          <Text type="supporting">
+            Date range: {startDate} to {endDate}
+          </Text>
+          <Button label="Close" variant="secondary" size="sm" onClick={onClose} />
+        </HStack>
+      </VStack>
+    </AppDialog>
   );
 };

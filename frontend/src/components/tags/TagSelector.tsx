@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { Tag } from '../../types/tag';
+import { Spinner } from '@astryxdesign/core/Spinner';
 import { TagBadge } from './TagBadge';
 
 export interface TagSelectorProps {
@@ -62,7 +63,10 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && isOpen) {
+      // A dialog around this field would otherwise close and drop the form.
+      e.preventDefault();
+      e.stopPropagation();
       setIsOpen(false);
       setSearchTerm('');
     } else if (e.key === 'Enter' && searchTerm && onCreateTag && availableTags.length === 0) {
@@ -78,7 +82,7 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
     !tags.some((t) => t.name.toLowerCase() === searchTerm.toLowerCase());
 
   return (
-    <div className="tag-selector" ref={containerRef}>
+    <div className="tag-selector" ref={containerRef} onKeyDown={handleKeyDown}>
       <div
         className="tag-selector__trigger"
         onClick={() => {
@@ -92,9 +96,7 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
         aria-haspopup="listbox"
         aria-disabled={disabled}
       >
-        {selectedTags.length === 0 && !isOpen && (
-          <span className="text-muted small">{placeholder}</span>
-        )}
+        {selectedTags.length === 0 && !isOpen && <span className="text-subtle">{placeholder}</span>}
 
         {selectedTags.map((tag) => (
           <TagBadge
@@ -109,26 +111,25 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
           <input
             ref={inputRef}
             type="text"
-            className="tag-selector__input border-0 bg-transparent p-0 flex-grow-1"
+            className="tag-selector__input"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            onKeyDown={handleKeyDown}
             placeholder={selectedTags.length === 0 ? 'Search tags...' : ''}
-            style={{ outline: 'none', minWidth: '4rem' }}
           />
         )}
 
-        {isLoading && (
-          <span className="spinner-border spinner-border-sm ms-auto" role="status">
-            <span className="visually-hidden">Loading...</span>
-          </span>
-        )}
+        {isLoading && <Spinner size="sm" />}
       </div>
 
       {isOpen && !disabled && (
-        <div className="tag-selector__dropdown" role="listbox">
+        <div
+          className="tag-selector__dropdown"
+          role="listbox"
+          // Keep focus in the search box, so Escape still reaches this field.
+          onMouseDown={(e) => e.preventDefault()}
+        >
           {availableTags.length === 0 && !showCreateOption && (
-            <div className="text-muted small p-2 text-center">
+            <div className="tag-selector__empty text-subtle">
               {searchTerm ? 'No matching tags' : 'No more tags available'}
             </div>
           )}

@@ -6,6 +6,7 @@ import {
   deleteExpense,
   generateTestExpense,
   cleanupTestExpenses,
+  expenseRow,
 } from './helpers/fixtures';
 
 test.describe('Expenses CRUD', () => {
@@ -27,7 +28,7 @@ test.describe('Expenses CRUD', () => {
     const { description } = await createExpense(page, expense);
 
     // Verify the expense appears in the table by description (unique)
-    await expect(page.locator('tr', { hasText: description })).toBeVisible();
+    await expect(expenseRow(page, description)).toBeVisible();
 
     // Cleanup
     await deleteExpense(page, description);
@@ -47,7 +48,7 @@ test.describe('Expenses CRUD', () => {
     );
 
     // Verify changes - check new description is visible
-    await expect(page.locator('tr', { hasText: newDescription })).toBeVisible();
+    await expect(expenseRow(page, newDescription)).toBeVisible();
 
     // Cleanup
     await deleteExpense(page, newDescription);
@@ -59,20 +60,20 @@ test.describe('Expenses CRUD', () => {
     const { description } = await createExpense(page, expense);
 
     // Verify it exists
-    await expect(page.locator('tr', { hasText: description })).toBeVisible();
+    await expect(expenseRow(page, description)).toBeVisible();
 
     // Delete it
     await deleteExpense(page, description);
 
     // Verify it's gone
-    await expect(page.locator('tr', { hasText: description })).not.toBeVisible();
+    await expect(expenseRow(page, description)).toHaveCount(0);
   });
 
   test('full CRUD cycle: create, edit, delete', async ({ page }) => {
     // CREATE unique expense
     const expense = generateTestExpense();
     const { description: originalDescription } = await createExpense(page, expense);
-    await expect(page.locator('tr', { hasText: originalDescription })).toBeVisible();
+    await expect(expenseRow(page, originalDescription)).toBeVisible();
 
     // EDIT with unique values
     const editedExpense = generateTestExpense();
@@ -81,10 +82,10 @@ test.describe('Expenses CRUD', () => {
       originalDescription,
       editedExpense,
     );
-    await expect(page.locator('tr', { hasText: newDescription })).toBeVisible();
+    await expect(expenseRow(page, newDescription)).toBeVisible();
 
     // DELETE
     await deleteExpense(page, newDescription);
-    await expect(page.locator('tr', { hasText: newDescription })).not.toBeVisible();
+    await expect(expenseRow(page, newDescription)).toHaveCount(0);
   });
 });

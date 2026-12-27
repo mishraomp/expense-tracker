@@ -1,3 +1,6 @@
+import { Button } from '@astryxdesign/core/Button';
+import { VStack } from '@astryxdesign/core/Stack';
+import { PageHeader } from '@/components/ui/PageHeader';
 import ExpenseFormModal from '../components/ExpenseFormModal';
 import ExpensesTable from '../components/ExpensesTable';
 import { useState, useMemo } from 'react';
@@ -47,24 +50,21 @@ export default function ExpensesPage() {
   };
 
   return (
-    <div className="py-2">
-      <div className="row align-items-center mb-3">
-        <div className="col">
-          <h1 className="h3 mb-1">Expense Tracker</h1>
-          <p className="text-muted small mb-0">Manage your expenses and track your spending</p>
-        </div>
-        <div className="col-auto">
-          <button
-            className="btn btn-primary btn-sm"
+    <VStack gap={4}>
+      <PageHeader
+        title="Expenses"
+        description="Manage your expenses and track your spending"
+        actions={
+          <Button
+            label="Add Expense"
+            variant="primary"
             onClick={() => {
               setEditingExpense(null);
               setIsFormOpen(true);
             }}
-          >
-            Add Expense
-          </button>
-        </div>
-      </div>
+          />
+        }
+      />
 
       <ExpensesTable onEdit={handleEdit} filters={filters} onFilterChange={setFilters} />
 
@@ -74,6 +74,6 @@ export default function ExpensesPage() {
         onClose={handleCloseForm}
         onSaved={handleExpenseSaved}
       />
-    </div>
+    </VStack>
   );
 }

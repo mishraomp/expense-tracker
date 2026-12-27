@@ -1,3 +1,9 @@
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { Heading } from '@astryxdesign/core/Heading';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { InputField } from '@/components/ui/Field';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useState, useEffect } from 'react';
 import {
   useUploadFile,
@@ -91,69 +97,71 @@ export function ImportPage() {
   };
 
   return (
-    <div className="container py-4">
-      <div className="col-12 col-lg-10 col-xl-8 mx-auto">
-        <h1 className="h3 fw-bold mb-2">Import / Export</h1>
-        <p className="text-muted mb-4">Export your whole dataset or import from files.</p>
+    <VStack gap={4} className="page-narrow">
+      <PageHeader
+        title="Import / Export"
+        description="Export your whole dataset or import from files."
+        actions={<DownloadTemplateButton />}
+      />
 
-        <div className="card mb-4">
-          <div className="card-body d-flex flex-column flex-md-row gap-2">
-            <button
-              className="btn btn-outline-primary"
-              onClick={handleDownloadExport}
-              disabled={isExporting}
-            >
-              {isExporting ? 'Preparing export…' : 'Export All Data (ZIP)'}
-            </button>
-            <div className="flex-grow-1">
-              <label className="form-label mb-1">Import Full Dataset (ZIP)</label>
-              <input
-                type="file"
-                className="form-control"
-                accept=".zip"
-                disabled={isFullImporting}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) handleFullImportSelect(f);
-                  e.currentTarget.value = '';
-                }}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="mb-3">
-          <DownloadTemplateButton />
-        </div>
-
-        {!session && (
+      {!session && (
+        <Card>
           <FileUploadForm onFileSelect={handleFileSelect} isUploading={uploadMutation.isPending} />
-        )}
+        </Card>
+      )}
 
-        {session && (
-          <div className="mt-4">
+      {session && (
+        <Card>
+          <VStack gap={4}>
             <ImportProgress session={session} />
 
             {validationErrors.length > 0 && <ImportErrorList errors={validationErrors} />}
 
             {(session.status === 'completed' || session.status === 'failed') && (
-              <div className="d-flex justify-content-center mt-4">
-                <button type="button" onClick={handleStartNewImport} className="btn btn-primary">
-                  Import Another File
-                </button>
-              </div>
+              <HStack justify="center">
+                <Button
+                  label="Import Another File"
+                  variant="primary"
+                  onClick={handleStartNewImport}
+                />
+              </HStack>
             )}
-          </div>
-        )}
+          </VStack>
+        </Card>
+      )}
 
-        {/* Duplicate Warning Modal */}
-        {shouldShowModal && (
-          <DuplicateWarningModal
-            duplicates={duplicateWarnings}
-            onClose={() => setShowDuplicateModal(false)}
-          />
-        )}
-      </div>
-    </div>
+      <Card>
+        <VStack gap={3}>
+          <Heading level={2}>Full backup</Heading>
+          <HStack gap={4} wrap="wrap" vAlign="end">
+            <Button
+              label={isExporting ? 'Preparing export…' : 'Export All Data (ZIP)'}
+              variant="secondary"
+              isDisabled={isExporting}
+              onClick={handleDownloadExport}
+            />
+            <InputField
+              label="Import Full Dataset (ZIP)"
+              type="file"
+              accept=".zip"
+              disabled={isFullImporting}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleFullImportSelect(f);
+                e.currentTarget.value = '';
+              }}
+            />
+          </HStack>
+        </VStack>
+      </Card>
+
+      {/* Duplicate Warning Modal */}
+      {shouldShowModal && (
+        <DuplicateWarningModal
+          duplicates={duplicateWarnings}
+          onClose={() => setShowDuplicateModal(false)}
+        />
+      )}
+    </VStack>
   );
 }

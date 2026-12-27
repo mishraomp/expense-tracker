@@ -19,8 +19,8 @@ export function DoughnutWithLegend({ slices, label, onSelect }: Props) {
   const share = (amount: number) => `${total ? ((amount / total) * 100).toFixed(1) : '0.0'}%`;
 
   return (
-    <div className="row g-3 align-items-start">
-      <div className="col-lg-7">
+    <div className="chart-split">
+      <div>
         <div className={`chart-box ${onSelect ? 'is-clickable' : ''}`}>
           <Doughnut
             aria-label={label}
@@ -30,7 +30,7 @@ export function DoughnutWithLegend({ slices, label, onSelect }: Props) {
                 {
                   data: slices.map((s) => s.amount),
                   backgroundColor: slices.map((s) => s.color),
-                  borderColor: '#fff',
+                  borderColor: 'transparent',
                   borderWidth: 2,
                 },
               ],
@@ -53,7 +53,7 @@ export function DoughnutWithLegend({ slices, label, onSelect }: Props) {
         </div>
       </div>
       {/* HTML legend: each name is a real button, so the keyboard can open it too. */}
-      <ul className="col-lg-5 list-unstyled chart-legend small mb-0">
+      <ul className="chart-legend">
         {slices.map((s) => {
           const content = (
             <>
@@ -64,15 +64,11 @@ export function DoughnutWithLegend({ slices, label, onSelect }: Props) {
           return (
             <li key={s.id}>
               {onSelect ? (
-                <button
-                  type="button"
-                  className="btn btn-link btn-sm text-reset text-start p-1"
-                  onClick={() => onSelect(s.id)}
-                >
+                <button type="button" className="legend-button" onClick={() => onSelect(s.id)}>
                   {content}
                 </button>
               ) : (
-                <span className="d-inline-block p-1">{content}</span>
+                <span className="legend-item">{content}</span>
               )}
             </li>
           );

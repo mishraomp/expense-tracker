@@ -1,8 +1,26 @@
-import { Link } from '@tanstack/react-router';
 import { type ReactNode, useMemo, useState } from 'react';
+import { useRouterState } from '@tanstack/react-router';
+import { AppShell } from '@astryxdesign/core/AppShell';
+import { Avatar } from '@astryxdesign/core/Avatar';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Text } from '@astryxdesign/core/Text';
+import { AppDialog } from '@/components/ui/AppDialog';
+import { ThemeSwitch } from '@/components/ui/ThemeSwitch';
 import { useAuthStore } from '@/stores/auth';
-import { ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+
+// "/" shows the expenses screen too.
+const PAGES = [
+  { href: '/expenses', label: 'Expenses', icon: 'bi-receipt' },
+  { href: '/incomes', label: 'Income', icon: 'bi-cash-stack' },
+  { href: '/reports', label: 'Reports', icon: 'bi-bar-chart' },
+  { href: '/budgets', label: 'Budgets', icon: 'bi-wallet2' },
+  { href: '/categories', label: 'Categories', icon: 'bi-grid' },
+  { href: '/tags', label: 'Tags', icon: 'bi-tags' },
+  { href: '/import', label: 'Import', icon: 'bi-upload' },
+];
 
 interface LayoutProps {
   children: ReactNode;
@@ -11,7 +29,8 @@ interface LayoutProps {
 export function Layout({ children }: LayoutProps) {
   const { isAuthenticated, username, logout, userInfo } = useAuthStore();
   const [showUserModal, setShowUserModal] = useState(false);
-  const [isNavigationOpen, setIsNavigationOpen] = useState(false);
+
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   const initials = useMemo(() => {
     const name = username() || '';
@@ -25,193 +44,77 @@ export function Layout({ children }: LayoutProps) {
     );
   }, [username]);
 
+  const current = pathname === '/' ? '/expenses' : pathname;
+
+  const sideNav = (
+    <SideNav
+      header={<SideNavHeading heading="Expense Tracker" headingHref="/" />}
+      footer={
+        <VStack gap={2}>
+          <ThemeSwitch />
+          {isAuthenticated && (
+            <>
+              <Button
+                label={username() ?? 'Account'}
+                variant="ghost"
+                icon={<Avatar name={username() ?? '?'} size="sm" />}
+                onClick={() => setShowUserModal(true)}
+              />
+              <Button label="Logout" variant="secondary" onClick={() => logout()} />
+            </>
+          )}
+        </VStack>
+      }
+    >
+      <SideNavSection title="Main" isHeaderHidden>
+        {PAGES.map((page) => (
+          <SideNavItem
+            key={page.href}
+            label={page.label}
+            href={page.href}
+            icon={<i className={`bi ${page.icon}`} aria-hidden="true" />}
+            isSelected={current === page.href}
+          />
+        ))}
+      </SideNavSection>
+    </SideNav>
+  );
+
   return (
     <>
-      <div>
-        <nav className="navbar navbar-expand-lg navbar-dark bg-primary mb-2">
-          <div className="container-fluid px-3 px-lg-4">
-            <Link to="/" className="navbar-brand">
-              Expense Tracker
-            </Link>
-            <button
-              className="navbar-toggler"
-              type="button"
-              aria-controls="navbarNav"
-              aria-expanded={isNavigationOpen}
-              aria-label="Toggle navigation"
-              onClick={() => setIsNavigationOpen((isOpen) => !isOpen)}
-            >
-              <span className="navbar-toggler-icon"></span>
-            </button>
-            <div
-              className={`collapse navbar-collapse justify-content-between align-items-center ${isNavigationOpen ? 'show' : ''}`}
-              id="navbarNav"
-            >
-              <ul className="navbar-nav">
-                <li className="nav-item">
-                  <Link
-                    to="/expenses"
-                    className="nav-link"
-                    activeProps={{ className: 'active' }}
-                    onClick={() => setIsNavigationOpen(false)}
-                  >
-                    Expenses
-                  </Link>
-                </li>
-                <li className="nav-item">
-                  <Link
-                    to="/incomes"
-                    className="nav-link"
-                    activeProps={{ className: 'active' }}
-                    onClick={() => setIsNavigationOpen(false)}
-                  >
-                    Income
-                  </Link>
-                </li>
-                <li className="nav-item">
-                  <Link
-                    to="/reports"
-                    className="nav-link"
-                    activeProps={{ className: 'active' }}
-                    onClick={() => setIsNavigationOpen(false)}
-                  >
-                    Reports
-                  </Link>
-                </li>
-                <li className="nav-item">
-                  <Link
-                    to="/budgets"
-                    className="nav-link"
-                    activeProps={{ className: 'active' }}
-                    onClick={() => setIsNavigationOpen(false)}
-                  >
-                    Budgets
-                  </Link>
-                </li>
-                <li className="nav-item">
-                  <Link
-                    to="/categories"
-                    className="nav-link"
-                    activeProps={{ className: 'active' }}
-                    onClick={() => setIsNavigationOpen(false)}
-                  >
-                    Categories
-                  </Link>
-                </li>
-                <li className="nav-item">
-                  <Link
-                    to="/tags"
-                    className="nav-link"
-                    activeProps={{ className: 'active' }}
-                    onClick={() => setIsNavigationOpen(false)}
-                  >
-                    Tags
-                  </Link>
-                </li>
-                <li className="nav-item">
-                  <Link
-                    to="/import"
-                    className="nav-link"
-                    activeProps={{ className: 'active' }}
-                    onClick={() => setIsNavigationOpen(false)}
-                  >
-                    Import
-                  </Link>
-                </li>
-              </ul>
-              {isAuthenticated && (
-                <div className="d-flex flex-wrap align-items-center ms-lg-auto mt-2 mt-lg-0 gap-2 gap-lg-3">
-                  <button
-                    type="button"
-                    className="btn btn-outline-light d-flex align-items-center px-2 py-1"
-                    onClick={() => setShowUserModal(true)}
-                    title={username()}
-                  >
-                    <span className="rounded-circle bg-light text-primary fw-bold d-inline-flex justify-content-center align-items-center me-2 avatar-sm">
-                      {initials}
-                    </span>
-                    <span className="text-light small">{username()}</span>
-                  </button>
-                  <button className="btn btn-light btn-sm text-primary" onClick={() => logout()}>
-                    Logout
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </nav>
+      <AppShell sideNav={sideNav} contentPadding={5} height="auto">
+        {children}
+      </AppShell>
 
-        <main>
-          <div className="container-fluid px-3 px-lg-4">{children}</div>
-        </main>
-        {isAuthenticated && showUserModal && (
-          <>
-            <div className="modal fade show d-block" role="dialog">
-              <div className="modal-dialog modal-dialog-centered">
-                <div className="modal-content">
-                  <div className="modal-header">
-                    <h5 className="modal-title">Account</h5>
-                    <button
-                      type="button"
-                      className="btn-close"
-                      aria-label="Close"
-                      onClick={() => setShowUserModal(false)}
-                    />
-                  </div>
-                  <div className="modal-body">
-                    <div className="d-flex align-items-center mb-3">
-                      <span className="rounded-circle bg-primary text-light fw-bold d-inline-flex justify-content-center align-items-center me-3 avatar-md">
-                        {initials}
-                      </span>
-                      <div>
-                        <div className="fw-semibold">
-                          {userInfo.displayName || userInfo.username}
-                        </div>
-                        <div className="text-muted small">{userInfo.email}</div>
-                      </div>
-                    </div>
-                    {userInfo.roles && userInfo.roles.length > 0 && (
-                      <div className="mb-2">
-                        <div className="fw-semibold mb-1">Roles</div>
-                        <div className="d-flex flex-wrap gap-2">
-                          {userInfo.roles.map((r) => (
-                            <span key={r} className="badge text-bg-secondary">
-                              {r}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                  <div className="modal-footer">
-                    <button
-                      className="btn btn-outline-secondary"
-                      onClick={() => setShowUserModal(false)}
-                    >
-                      Close
-                    </button>
-                    <button className="btn btn-primary" onClick={() => logout()}>
-                      Logout
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="modal-backdrop fade show" onClick={() => setShowUserModal(false)} />
-          </>
-        )}
-      </div>
-      <ToastContainer
-        position="top-right"
-        autoClose={3000}
-        hideProgressBar={false}
-        newestOnTop
-        closeOnClick
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-      />
+      <AppDialog
+        isOpen={isAuthenticated && showUserModal}
+        onClose={() => setShowUserModal(false)}
+        title="Account"
+        width="28rem"
+      >
+        <VStack gap={4}>
+          <HStack gap={3} vAlign="center">
+            <Text type="large" weight="semibold">
+              {initials}
+            </Text>
+            <VStack>
+              <Text weight="semibold">{userInfo.displayName || userInfo.username}</Text>
+              <Text type="supporting">{userInfo.email}</Text>
+            </VStack>
+          </HStack>
+          {userInfo.roles && userInfo.roles.length > 0 && (
+            <HStack gap={2} wrap="wrap">
+              {userInfo.roles.map((r) => (
+                <Badge key={r} label={r} />
+              ))}
+            </HStack>
+          )}
+          <HStack justify="end" gap={2}>
+            <Button label="Close" variant="secondary" onClick={() => setShowUserModal(false)} />
+            <Button label="Logout" variant="primary" onClick={() => logout()} />
+          </HStack>
+        </VStack>
+      </AppDialog>
     </>
   );
 }

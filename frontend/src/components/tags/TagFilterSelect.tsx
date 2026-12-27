@@ -106,7 +106,7 @@ export const TagFilterSelect: React.FC<TagFilterSelectProps> = ({
         <input
           ref={inputRef}
           type="text"
-          className="form-control form-control-sm"
+          className="tag-input"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -137,8 +137,8 @@ export const TagFilterSelect: React.FC<TagFilterSelectProps> = ({
 
       {selectedTags.length > 0 && (
         <div className="tag-filter-select__footer">
-          <span className="small text-muted">{selectedTags.length} selected</span>
-          <button type="button" className="btn btn-link btn-sm p-0" onClick={handleClearAll}>
+          <span className="text-subtle">{selectedTags.length} selected</span>
+          <button type="button" className="link-button" onClick={handleClearAll}>
             Clear all
           </button>
         </div>

@@ -89,7 +89,7 @@ describe('TagSelector component', () => {
     );
 
     // Find and click remove button for Hardware tag
-    const removeButton = screen.getByRole('button', { name: /remove tag hardware/i });
+    const removeButton = screen.getByRole('button', { name: /remove hardware/i });
     fireEvent.click(removeButton);
 
     expect(handleChange).toHaveBeenCalledWith(['tag-2']);
@@ -226,11 +226,23 @@ describe('TagSelector component', () => {
     render(<TagSelector tags={mockTags} selectedTagIds={['tag-1']} onChange={() => {}} disabled />);
 
     expect(screen.getByText('Hardware')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /remove tag hardware/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /remove hardware/i })).not.toBeInTheDocument();
   });
 
   it('shows loading spinner when isLoading', () => {
     render(<TagSelector tags={mockTags} selectedTagIds={[]} onChange={() => {}} isLoading />);
     expect(screen.getByRole('status')).toBeInTheDocument();
+  });
+});
+
+describe('TagSelector inside a dialog', () => {
+  it('keeps Escape for itself while the list is open', () => {
+    render(<TagSelector tags={[]} selectedTagIds={[]} onChange={() => {}} />);
+    fireEvent.click(screen.getByRole('combobox'));
+
+    const notCancelled = fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+
+    expect(notCancelled).toBe(false);
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 });

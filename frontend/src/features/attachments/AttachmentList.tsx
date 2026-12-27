@@ -1,3 +1,5 @@
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
 import React, { useState } from 'react';
 import PreviewModal from './PreviewModal';
 import { replaceAttachment, removeAttachment } from '@/services/api';
@@ -129,52 +131,48 @@ export const AttachmentList: React.FC<AttachmentListProps> = ({
                   <span className="attachment-name">{attachment.originalFilename}</span>
                   <span className="attachment-meta">
                     {formatFileSize(attachment.sizeBytes)} • {formatDate(attachment.createdAt)}
-                    {attachment.status === 'REMOVED' && (
-                      <span className="badge bg-warning ms-2">Removed</span>
-                    )}
+                    {attachment.status === 'REMOVED' && <Badge variant="warning" label="Removed" />}
                   </span>
                 </div>
               </div>
 
               <div className="attachment-actions">
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-primary"
+                <Button
+                  label={`Preview ${attachment.originalFilename}`}
+                  size="sm"
+                  variant="secondary"
                   onClick={() => handlePreview(attachment)}
-                  aria-label={`Preview ${attachment.originalFilename}`}
                 >
-                  👁️ Preview
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-secondary"
+                  Preview
+                </Button>
+                <Button
+                  label={`Open ${attachment.originalFilename} in new tab`}
+                  size="sm"
+                  variant="secondary"
                   onClick={() => handleOpenLink(attachment.webViewLink)}
-                  aria-label={`Open ${attachment.originalFilename} in new tab`}
                 >
-                  🔗 Open
-                </button>
+                  Open
+                </Button>
                 {showActions && attachment.status === 'ACTIVE' && (
                   <>
-                    <label
-                      className={`btn btn-sm btn-outline-info ${isReplacing === attachment.id ? 'disabled' : ''}`}
-                    >
-                      {isReplacing === attachment.id ? '⏳ Replacing...' : '🔄 Replace'}
+                    <label className="file-button">
+                      {isReplacing === attachment.id ? 'Replacing...' : 'Replace'}
                       <input
                         type="file"
-                        className="file-input-hidden"
+                        className="sr-only"
                         onChange={(e) => handleReplace(attachment.id, e)}
                         disabled={isReplacing === attachment.id}
                       />
                     </label>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-danger"
+                    <Button
+                      label={`Remove ${attachment.originalFilename}`}
+                      size="sm"
+                      variant="destructive"
+                      isDisabled={isRemoving === attachment.id}
                       onClick={() => handleRemove(attachment.id)}
-                      disabled={isRemoving === attachment.id}
-                      aria-label={`Remove ${attachment.originalFilename}`}
                     >
-                      {isRemoving === attachment.id ? '⏳ Removing...' : '🗑️ Remove'}
-                    </button>
+                      {isRemoving === attachment.id ? 'Removing...' : 'Remove'}
+                    </Button>
                   </>
                 )}
               </div>

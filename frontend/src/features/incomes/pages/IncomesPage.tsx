@@ -1,3 +1,12 @@
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Spinner } from '@astryxdesign/core/Spinner';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Text } from '@astryxdesign/core/Text';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useState } from 'react';
 import { useIncomes, useCreateIncome, useUpdateIncome, useDeleteIncome } from '../hooks/useIncomes';
 import { IncomeList } from '../components/IncomeList';
@@ -89,110 +98,69 @@ export function IncomesPage() {
         : `Income for ${monthLabels[selectedMonth - 1]} ${selectedYear}`;
 
   return (
-    <div className="py-4">
-      <div className="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-3">
-        <div>
-          <h1 className="h3 mb-1">Income Tracking</h1>
-          <p className="text-muted mb-3">Manage your family income sources</p>
+    <VStack gap={5}>
+      <PageHeader
+        title="Income Tracking"
+        description="Manage your family income sources"
+        actions={
+          <Button label="Add Income" variant="primary" onClick={() => setIsModalOpen(true)} />
+        }
+      />
 
-          <div className="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-end gap-3">
-            <div className="income-filter-control">
-              <label className="form-label mb-1" htmlFor="income-year">
-                Year
-              </label>
-              <select
-                id="income-year"
-                className="form-select"
-                value={selectedYear}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  if (value === 'all') {
-                    setSelectedYear('all');
-                    setSelectedMonth('all');
-                    return;
-                  }
-                  setSelectedYear(Number(value));
-                }}
-              >
-                <option value="all">All years</option>
-                {yearOptions.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </div>
+      <Card>
+        <HStack justify="between" vAlign="end" wrap="wrap" gap={4}>
+          <HStack gap={3} wrap="wrap">
+            <Selector
+              label="Year"
+              width="12rem"
+              value={String(selectedYear)}
+              options={[
+                { value: 'all', label: 'All years' },
+                ...yearOptions.map((y) => ({ value: String(y), label: String(y) })),
+              ]}
+              onChange={(value) => {
+                if (value === 'all') {
+                  setSelectedYear('all');
+                  setSelectedMonth('all');
+                  return;
+                }
+                setSelectedYear(Number(value));
+              }}
+            />
+            <Selector
+              label="Month (optional)"
+              width="12rem"
+              isDisabled={selectedYear === 'all'}
+              value={String(selectedMonth)}
+              options={[
+                { value: 'all', label: 'All months' },
+                ...monthLabels.map((label, idx) => ({ value: String(idx + 1), label })),
+              ]}
+              onChange={(value) => setSelectedMonth(value === 'all' ? 'all' : Number(value))}
+            />
+          </HStack>
 
-            <div className="income-filter-control">
-              <label className="form-label mb-1" htmlFor="income-month">
-                Month (optional)
-              </label>
-              <select
-                id="income-month"
-                className="form-select"
-                value={selectedMonth}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  if (value === 'all') {
-                    setSelectedMonth('all');
-                    return;
-                  }
-                  setSelectedMonth(Number(value));
-                }}
-                disabled={selectedYear === 'all'}
-              >
-                <option value="all">All months</option>
-                {monthLabels.map((label, idx) => (
-                  <option key={label} value={idx + 1}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
+          {totalIncome > 0 && (
+            <VStack hAlign="end">
+              <Text type="supporting">{periodLabel}</Text>
+              <Heading level={2}>
+                $
+                {totalIncome.toLocaleString('en-US', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </Heading>
+            </VStack>
+          )}
+        </HStack>
+      </Card>
 
-        <button className="btn btn-primary" onClick={() => setIsModalOpen(true)}>
-          Add Income
-        </button>
-      </div>
+      {isLoading && <Spinner label="Loading..." />}
 
-      {totalIncome > 0 && (
-        <div className="card mb-4">
-          <div className="card-body">
-            <h5 className="card-title">Total Income</h5>
-            <h2 className="text-success mb-0">
-              $
-              {totalIncome.toLocaleString('en-US', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </h2>
-            <p className="text-muted small mb-0">{periodLabel}</p>
-          </div>
-        </div>
-      )}
-
-      {isLoading && (
-        <div className="text-center py-5">
-          <div className="spinner-border text-primary" role="status">
-            <span className="visually-hidden">Loading...</span>
-          </div>
-        </div>
-      )}
-
-      {error && (
-        <div className="alert alert-danger" role="alert">
-          Error loading incomes. Please try again.
-        </div>
-      )}
+      {error && <Banner status="error" title="Error loading incomes. Please try again." />}
 
       {!isLoading && !error && incomes && (
-        <div className="card">
-          <div className="card-body">
-            <IncomeList incomes={incomes} onEdit={handleEdit} onDelete={handleDelete} />
-          </div>
-        </div>
+        <IncomeList incomes={incomes} onEdit={handleEdit} onDelete={handleDelete} />
       )}
 
       <IncomeFormModal
@@ -201,6 +169,6 @@ export function IncomesPage() {
         onSubmit={editingIncome ? handleUpdate : handleCreate}
         editingIncome={editingIncome}
       />
-    </div>
+    </VStack>
   );
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'react-toastify';
+import { toast } from '@/components/ui/toast';
 import api from '../../../services/api';
 import type {
   CreateExpenseItemInput,

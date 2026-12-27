@@ -9,7 +9,7 @@ export function CategoryTagsChart({ expenses }: { expenses: Expense[] }) {
 
   return (
     // The height follows the number of bars. Long lists scroll.
-    <div className="chart-scroll mb-3">
+    <div className="chart-scroll">
       <div className="chart-box" style={{ height: `${totals.length * 2 + 4}rem` }}>
         <Bar
           aria-label={`Bar chart of matching spending across ${totals.length} subcategories`}

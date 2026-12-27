@@ -1,3 +1,6 @@
+import { Button } from '@astryxdesign/core/Button';
+import { HStack } from '@astryxdesign/core/Stack';
+import { InputField } from '@/components/ui/Field';
 import { toYYYYMMDD } from '@/services/date';
 
 export interface DateRangeValue {
@@ -13,6 +16,15 @@ export interface DateRangeFilterProps {
   onQuickPresetClick?: (preset: 'today' | 'week' | 'month' | 'quarter' | 'year' | 'all') => void;
   disabled?: boolean;
 }
+
+const PRESETS = [
+  ['today', 'Today', 'Today'],
+  ['week', 'Week', 'This week'],
+  ['month', 'Month', 'This month'],
+  ['quarter', 'Quarter', 'This quarter'],
+  ['year', 'Year', 'This year'],
+  ['all', 'All', 'All time'],
+] as const;
 
 export function DateRangeFilter({
   startDate,
@@ -74,94 +86,34 @@ export function DateRangeFilter({
   };
 
   return (
-    <div className="mb-3">
-      <h6 className="fw-semibold mb-2">Date Range</h6>
-      <div className="row g-2 align-items-end">
-        <div className="col-auto">
-          <label htmlFor="dateRangeStart" className="form-label small mb-1">
-            Start Date
-          </label>
-          <input
-            id="dateRangeStart"
-            type="date"
-            className="form-control form-control-sm"
-            value={startDate}
-            onChange={(e) => onStartDateChange(e.target.value)}
-            disabled={disabled}
+    <HStack gap={3} wrap="wrap" vAlign="end">
+      <InputField
+        label="Start Date"
+        type="date"
+        value={startDate}
+        onChange={(e) => onStartDateChange(e.target.value)}
+        disabled={disabled}
+      />
+      <InputField
+        label="End Date"
+        type="date"
+        value={endDate}
+        onChange={(e) => onEndDateChange(e.target.value)}
+        disabled={disabled}
+      />
+      <div className="chip-row" role="group" aria-label="Quick date presets">
+        {PRESETS.map(([preset, label, title]) => (
+          <Button
+            key={preset}
+            label={label}
+            tooltip={title}
+            size="sm"
+            variant="secondary"
+            isDisabled={disabled}
+            onClick={() => handleQuickPreset(preset)}
           />
-        </div>
-        <div className="col-auto">
-          <label htmlFor="dateRangeEnd" className="form-label small mb-1">
-            End Date
-          </label>
-          <input
-            id="dateRangeEnd"
-            type="date"
-            className="form-control form-control-sm"
-            value={endDate}
-            onChange={(e) => onEndDateChange(e.target.value)}
-            disabled={disabled}
-          />
-        </div>
-        <div className="col-auto">
-          <div className="btn-group btn-group-sm" role="group" aria-label="Quick date presets">
-            <button
-              type="button"
-              className="btn btn-outline-secondary"
-              onClick={() => handleQuickPreset('today')}
-              disabled={disabled}
-              title="Today"
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-secondary"
-              onClick={() => handleQuickPreset('week')}
-              disabled={disabled}
-              title="This week"
-            >
-              Week
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-secondary"
-              onClick={() => handleQuickPreset('month')}
-              disabled={disabled}
-              title="This month"
-            >
-              Month
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-secondary"
-              onClick={() => handleQuickPreset('quarter')}
-              disabled={disabled}
-              title="This quarter"
-            >
-              Quarter
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-secondary"
-              onClick={() => handleQuickPreset('year')}
-              disabled={disabled}
-              title="This year"
-            >
-              Year
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-secondary"
-              onClick={() => handleQuickPreset('all')}
-              disabled={disabled}
-              title="All time"
-            >
-              All
-            </button>
-          </div>
-        </div>
+        ))}
       </div>
-    </div>
+    </HStack>
   );
 }

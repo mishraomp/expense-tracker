@@ -1,3 +1,4 @@
+import { AppDialog } from '@/components/ui/AppDialog';
 import type { CreateIncomeRequest, Income } from '../types/income.types';
 import { IncomeForm } from './IncomeForm';
 
@@ -23,34 +24,29 @@ export function IncomeFormModal({
   };
 
   return (
-    <div className="modal show d-block modal-backdrop-custom" tabIndex={-1}>
-      <div className="modal-dialog modal-lg">
-        <div className="modal-content">
-          <div className="modal-header">
-            <h5 className="modal-title">{editingIncome ? 'Edit Income' : 'Add New Income'}</h5>
-            <button type="button" className="btn-close" onClick={onClose}></button>
-          </div>
-          <div className="modal-body">
-            <IncomeForm
-              onSubmit={handleSubmit}
-              onCancel={onClose}
-              initialData={
-                editingIncome
-                  ? {
-                      amount: editingIncome.amount,
-                      date: editingIncome.date,
-                      source: editingIncome.source,
-                      frequency: editingIncome.frequency,
-                      description: editingIncome.description ?? undefined,
-                      employer: editingIncome.employer ?? undefined,
-                      isRecurring: editingIncome.isRecurring ?? undefined,
-                    }
-                  : undefined
+    <AppDialog
+      isOpen
+      onClose={onClose}
+      title={editingIncome ? 'Edit Income' : 'Add New Income'}
+      width="40rem"
+    >
+      <IncomeForm
+        onSubmit={handleSubmit}
+        onCancel={onClose}
+        initialData={
+          editingIncome
+            ? {
+                amount: editingIncome.amount,
+                date: editingIncome.date,
+                source: editingIncome.source,
+                frequency: editingIncome.frequency,
+                description: editingIncome.description ?? undefined,
+                employer: editingIncome.employer ?? undefined,
+                isRecurring: editingIncome.isRecurring ?? undefined,
               }
-            />
-          </div>
-        </div>
-      </div>
-    </div>
+            : undefined
+        }
+      />
+    </AppDialog>
   );
 }

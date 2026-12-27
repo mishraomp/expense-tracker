@@ -1,3 +1,4 @@
+import { findRole, getRole, queryRole } from '../../../astryx';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -181,7 +182,7 @@ describe('BudgetsPage', () => {
     answerExcept(isSpending, fail);
     renderPage();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load budgets');
+    expect(await findRole('alert')).toHaveTextContent('Failed to load budgets');
     expect(screen.queryByText(/\$0\.00/)).toBeNull();
     expect(screen.queryByText(/\$/)).toBeNull();
   });
@@ -193,7 +194,7 @@ describe('BudgetsPage', () => {
       expect(api.get).toHaveBeenCalledWith('/reports/spending-by-category', expect.anything()),
     );
 
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(getRole('status')).toBeInTheDocument();
     expect(screen.queryByText(/Spent \$/)).toBeNull();
   });
 
@@ -205,7 +206,7 @@ describe('BudgetsPage', () => {
     answerExcept(isSpending, fail);
     await act(() => client.invalidateQueries());
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load budgets');
+    expect(await findRole('alert')).toHaveTextContent('Failed to load budgets');
     expect(screen.getByText('Groceries')).toBeInTheDocument();
     expect(screen.getByText('Produce')).toBeInTheDocument();
     expect(screen.queryByText(/\$/)).toBeNull();
@@ -221,7 +222,7 @@ describe('BudgetsPage', () => {
     answerExcept((url, params) => url.startsWith('/reports/budgets') && !!params.startDate, fail);
     await user.selectOptions(screen.getByLabelText('Year'), '2025');
 
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(await findRole('alert')).toBeInTheDocument();
     expect(screen.getByText('Groceries')).toBeInTheDocument();
     expect(screen.queryByText('loading')).toBeNull();
     expect(screen.queryByText(/\$/)).toBeNull();
@@ -237,7 +238,7 @@ describe('BudgetsPage', () => {
     await user.selectOptions(screen.getByLabelText('Year'), '2025');
 
     expect(screen.getByText('Groceries')).toBeInTheDocument();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(queryRole('status')).toBeNull();
     expect(screen.queryByText(/not set/)).toBeNull();
     expect(screen.queryByText(/\$/)).toBeNull();
     expect(screen.getAllByText('loading').length).toBeGreaterThan(0);
@@ -341,7 +342,7 @@ describe('BudgetsPage editing', () => {
     const user = await openPage();
     await press(user, 'Clear Groceries March 2026');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('no network');
+    expect(await findRole('alert')).toHaveTextContent('no network');
   });
 
   it('moves a budget to new dates', async () => {
@@ -367,7 +368,7 @@ describe('BudgetsPage editing', () => {
 
     // The refetched list shows the new budget, and the message is still there.
     expect(await screen.findByRole('progressbar', { name: 'Groceries April 2026' })).toBeVisible();
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    expect(getRole('alert')).toHaveTextContent(
       'New budget saved, but the old one could not be cleared',
     );
     expect(screen.queryByLabelText('Amount')).toBeNull();
@@ -382,7 +383,7 @@ describe('BudgetsPage editing', () => {
     const user = await openPage();
     await moveMarchToApril(user);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Server says no');
+    expect(await findRole('alert')).toHaveTextContent('Server says no');
     expect(screen.getByLabelText('Amount')).toHaveValue('800.00');
     expect(api.put).toHaveBeenCalledTimes(1);
   });
@@ -400,7 +401,7 @@ describe('BudgetsPage editing', () => {
     await press(user, 'Show Groceries subcategories');
     await act(async () => reject(new Error('no network')));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Produce (Groceries): no network');
+    expect(await findRole('alert')).toHaveTextContent('Produce (Groceries): no network');
   });
 
   it.each(['-5', '1e3', '1.234', '', '10000000000'])('refuses the amount "%s"', async (amount) => {
@@ -409,7 +410,7 @@ describe('BudgetsPage editing', () => {
     await fill(user, 'Amount', amount);
     await press(user, 'Save');
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount');
+    expect(getRole('alert')).toHaveTextContent('Enter an amount');
     expect(api.put).not.toHaveBeenCalled();
   });
 
@@ -425,7 +426,7 @@ describe('BudgetsPage editing', () => {
     await custom(user, start, end);
     await press(user, 'Save');
 
-    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    expect(getRole('alert')).toHaveTextContent(message);
     expect(api.patch).not.toHaveBeenCalled();
   });
 
@@ -437,9 +438,7 @@ describe('BudgetsPage editing', () => {
     await fill(user, 'Amount', '10');
     await press(user, 'Save');
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'This row already has a budget for these dates',
-    );
+    expect(getRole('alert')).toHaveTextContent('This row already has a budget for these dates');
     expect(api.put).not.toHaveBeenCalled();
   });
 
@@ -474,7 +473,7 @@ describe('BudgetsPage editing', () => {
 
     const buttons = screen.getAllByRole('button', { name: /^(Add budget|Edit|Clear) / });
     expect(buttons.length).toBeGreaterThan(0);
-    buttons.forEach((button) => expect(button).toBeDisabled());
+    buttons.forEach((button) => expect(button).toHaveAttribute('aria-disabled', 'true'));
   });
 
   it('allows no change when the budgets could not be refreshed', async () => {
@@ -484,9 +483,15 @@ describe('BudgetsPage editing', () => {
     answerExcept((url) => url.startsWith('/reports/budgets'), fail);
     await act(() => client.invalidateQueries());
 
-    await screen.findByRole('alert');
-    expect(screen.getByRole('button', { name: 'Add budget to Groceries' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Edit Groceries March 2026' })).toBeDisabled();
+    await findRole('alert');
+    expect(screen.getByRole('button', { name: 'Add budget to Groceries' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Edit Groceries March 2026' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('shows a zero budget with spending as over', async () => {
@@ -525,14 +530,16 @@ describe('BudgetsPage out-of-date lists and pending saves', () => {
       await screen.findByText('Spent $4,600.00 of $18,000.00');
       const add = () => screen.getByRole('button', { name: 'Add budget to Groceries' });
       await user.selectOptions(screen.getByLabelText('Year'), '2025');
-      await vi.waitFor(() => expect(add()).toBeEnabled());
+      await vi.waitFor(() => expect(add()).not.toHaveAttribute('aria-disabled'));
       await user.selectOptions(screen.getByLabelText('Year'), '2026');
-      await vi.waitFor(() => expect(add()).toBeEnabled());
+      await vi.waitFor(() => expect(add()).not.toHaveAttribute('aria-disabled'));
 
       answerExcept((url, params) => !!params.startDate?.startsWith('2025'), never);
       await user.selectOptions(screen.getByLabelText('Year'), '2025');
 
-      actionsOf('Groceries').forEach((button) => expect(button).toBeDisabled());
+      actionsOf('Groceries').forEach((button) =>
+        expect(button).toHaveAttribute('aria-disabled', 'true'),
+      );
     },
   );
 
@@ -545,7 +552,9 @@ describe('BudgetsPage out-of-date lists and pending saves', () => {
     answerExcept((url) => url.startsWith('/reports/budgets'), never);
     renderPage(client);
 
-    actionsOf('Groceries').forEach((button) => expect(button).toBeDisabled());
+    actionsOf('Groceries').forEach((button) =>
+      expect(button).toHaveAttribute('aria-disabled', 'true'),
+    );
   });
 
   it('keeps a row locked while its save is pending, however it is reopened', async () => {
@@ -565,19 +574,27 @@ describe('BudgetsPage out-of-date lists and pending saves', () => {
 
     await user.click(await toggle());
     await user.click(await toggle());
-    actionsOf('Produce (Groceries)').forEach((button) => expect(button).toBeDisabled());
+    actionsOf('Produce (Groceries)').forEach((button) =>
+      expect(button).toHaveAttribute('aria-disabled', 'true'),
+    );
 
     cleanup();
     renderPage(client);
     await user.click(await toggle());
     await vi.waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Add budget to Groceries' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'Add budget to Groceries' })).not.toHaveAttribute(
+        'aria-disabled',
+      ),
     );
-    actionsOf('Produce (Groceries)').forEach((button) => expect(button).toBeDisabled());
+    actionsOf('Produce (Groceries)').forEach((button) =>
+      expect(button).toHaveAttribute('aria-disabled', 'true'),
+    );
 
     await act(async () => finish());
     await vi.waitFor(() =>
-      actionsOf('Produce (Groceries)').forEach((button) => expect(button).toBeEnabled()),
+      actionsOf('Produce (Groceries)').forEach((button) =>
+        expect(button).not.toHaveAttribute('aria-disabled'),
+      ),
     );
   });
 

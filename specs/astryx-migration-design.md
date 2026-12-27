@@ -1,7 +1,7 @@
 # Move the frontend to Astryx (Matcha theme): design
 
 Date: 2026-12-26
-Status: draft, waiting for approval
+Status: approved 2026-12-26
 Size: project
 
 ## Intent
@@ -11,15 +11,20 @@ theme: warmer colours and rounder corners. Astryx is Meta's React design system
 (https://astryx.atmeta.com/docs/getting-started). It replaces Bootswatch Zephyr
 and Bootstrap.
 
+The owner also wants the screens **rearranged**, not only restyled: the whole
+app gets a new layout as well as a new look.
+
 ## Goals
 
 - Every screen uses Astryx components and the Matcha theme.
+- Every screen, and the frame around them, gets a new layout.
 - Bootstrap, Bootswatch and Bootstrap class names are gone at the end.
 - The app works after every step, and the owner can check each screen.
 
 ## Non-goals
 
-- No new features and no changes to what a screen does.
+- No new features and no changes to what a screen does. A new layout moves and
+  groups the information and controls that are already there.
 - No summary cards on the Expenses screen (the preview showed them; the owner
   declined).
 - No change to the backend, the MCP server or the API.
@@ -44,11 +49,8 @@ and Astryx is pre-1.0, so problems should show early.
 
 ## Constraints
 
-- Before step 1, commit the uncommitted Budgets tab and report chart work. It
-  changes the same files (the frame, reports, categories, `theme.scss`). Commit
-  it as it is, after tests, lint and build pass; write down any known gap.
-  Finishing that feature is not part of this migration. Leave unrelated files
-  out of the commit.
+- The Budgets tab and report chart work is committed (`0b683c8`). The migration
+  is built on branch `feat/astryx`.
 - React 19 (in place). Astryx is MIT licensed.
 - Astryx is at 0.7.36 and has breaking changes between releases. Pin exact
   versions. Upgrade only as a separate change.
@@ -58,17 +60,22 @@ and Astryx is pre-1.0, so problems should show early.
 
 ## Order of work
 
+No mock-ups: the builder chooses each new layout and builds it, and the owner
+asks for changes afterwards. Step 1 also settles the layout of the frame, so
+that later screens fit it.
+
 Each step ends with tests, lint, build and a look in the browser at phone,
-tablet and desktop width. The owner approves a screen before the next starts.
+tablet and desktop width. Work continues to the next step without waiting.
 
 1. **Setup and clash test on the Income screen.** Add Astryx, the theme and the
    style layers. Convert the Income screen (page, table, form dialog). Then check
    that the unconverted screens look as before and that Income has the stock
    Matcha look (colours, fonts, corners, spacing) that the owner saw in a
    throwaway preview. The preview is not part of the repository.
-   **Stop here for the owner's decision.** If the clash cannot be fixed
-   with style layers, return to the choice of approach.
-2. **Frame:** top menu, mobile menu, account dialog, sign-in, not-found and
+   Stop only if the
+   clash cannot be fixed with style layers; then return to the choice of
+   approach.
+2. **Frame:** main menu, mobile menu, account dialog, sign-in, not-found and
    OAuth callback screens.
 3. **Tags**, then **Categories** (with subcategories).
 4. **Budgets**, then **Reports** (charts recoloured here).
@@ -84,8 +91,9 @@ new look there too; check that screen.
 
 ## Decisions
 
-The owner decided the theme (Matcha), no summary cards, and screen by screen
-with a clash test first. The rest below are proposals made for the owner.
+The owner decided the theme (Matcha), no summary cards, screen by screen with a
+clash test first, and new layouts across the app. The rest below are proposals
+made for the owner.
 
 ### Styles
 - Use Astryx's prebuilt CSS. No StyleX build plugin.

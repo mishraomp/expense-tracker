@@ -1,3 +1,8 @@
+import { Banner } from '@astryxdesign/core/Banner';
+import { Spinner } from '@astryxdesign/core/Spinner';
+import { VStack } from '@astryxdesign/core/Stack';
+import { SelectField } from '@/components/ui/Field';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useState } from 'react';
 import { useBudgetsData } from '../api/budgetsApi';
 import { BudgetRow } from '../components/BudgetRow';
@@ -21,33 +26,13 @@ export default function BudgetsPage() {
     budgeted.reduce((sum, node) => sum + (yearSpending.category.get(node.id) ?? 0), 0);
 
   const content = () => {
-    const alert = isError && (
-      <div className="alert alert-danger" role="alert">
-        Failed to load budgets
-      </div>
-    );
+    const alert = isError && <Banner role="alert" status="error" title="Failed to load budgets" />;
     // Nothing was ever loaded, so there are no rows to keep.
-    if (isLoading) {
-      if (alert) return alert;
-      return (
-        <div className="text-center py-5">
-          <div className="spinner-border" role="status">
-            <span className="visually-hidden">Loading...</span>
-          </div>
-        </div>
-      );
-    }
+    if (isLoading) return alert || <Spinner role="status" label="Loading..." />;
     return (
-      <>
+      <VStack gap={3}>
         {alert}
-        {!isError && (
-          <p className="fs-5">
-            {totalSpent === undefined
-              ? 'loading'
-              : `Spent ${formatMoney(totalSpent)} of ${formatMoney(totalBudget)}`}
-          </p>
-        )}
-        <ul className="list-group">
+        <ul className="stack-list">
           {tree.map((node) => (
             <BudgetRow
               key={node.id}
@@ -61,38 +46,37 @@ export default function BudgetsPage() {
             />
           ))}
         </ul>
-      </>
+      </VStack>
     );
   };
 
   return (
-    <div className="py-2">
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h1 className="h3 mb-0">Budgets</h1>
-        <div className="d-flex align-items-center gap-2">
-          <label htmlFor="budgetYear" className="form-label mb-0">
-            Year
-          </label>
-          <select
-            id="budgetYear"
-            className="form-select w-auto"
-            value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
-          >
+    <VStack gap={5}>
+      <PageHeader
+        title="Budgets"
+        description={
+          isLoading || isError
+            ? undefined
+            : totalSpent === undefined
+              ? 'loading'
+              : `Spent ${formatMoney(totalSpent)} of ${formatMoney(totalBudget)}`
+        }
+        actions={
+          <SelectField label="Year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
             {years.map((option) => (
               <option key={option} value={option}>
                 {option}
               </option>
             ))}
-          </select>
-        </div>
-      </div>
+          </SelectField>
+        }
+      />
       {content()}
       {actionError && (
-        <div className="alert alert-warning sticky-bottom mt-3" role="alert">
-          {actionError}
+        <div className="sticky-notice">
+          <Banner role="alert" status="warning" title={actionError} />
         </div>
       )}
-    </div>
+    </VStack>
   );
 }

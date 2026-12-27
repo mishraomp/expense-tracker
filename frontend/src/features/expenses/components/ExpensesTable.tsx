@@ -1,3 +1,11 @@
+import { Badge } from '@astryxdesign/core/Badge';
+import { Pill } from '@/components/ui/Pill';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { Pagination } from '@astryxdesign/core/Pagination';
+import { Spinner } from '@astryxdesign/core/Spinner';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   useTable,
@@ -62,12 +70,19 @@ export default function ExpensesTable({
   // Fetch categories and subcategories for filter dropdowns
   const { data: categories } = useCategories();
   const { data: subcategories } = useSubcategories(filters.categoryId || undefined);
+  // Expenses carry only the subcategory name; the colour comes from this list.
+  const subcategoryColors = useMemo(
+    () => new Map((subcategories || []).map((s) => [s.id, s.colorCode])),
+    [subcategories],
+  );
   const { data: allTags = [] } = useTags();
 
   // Sync local item name state when parent filters change (e.g., clear)
-  useEffect(() => {
+  const [prevItemName, setPrevItemName] = useState(itemNameFromFilters);
+  if (itemNameFromFilters !== prevItemName) {
+    setPrevItemName(itemNameFromFilters);
     setItemNameInput(itemNameFromFilters);
-  }, [itemNameFromFilters]);
+  }
 
   // Debounce item name filter
   useEffect(() => {
@@ -134,9 +149,7 @@ export default function ExpensesTable({
   }, []);
 
   const handleCategoryFilter = useCallback(
-    (categoryId: string, e: React.MouseEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
+    (categoryId: string) => {
       if (!onFilterChange) return;
       const isSame = filters.categoryId === categoryId;
       onFilterChange({
@@ -149,9 +162,7 @@ export default function ExpensesTable({
   );
 
   const handleSubcategoryFilter = useCallback(
-    (subcategoryId: string, parentCategoryId: string | undefined, e: React.MouseEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
+    (subcategoryId: string, parentCategoryId: string | undefined) => {
       if (!onFilterChange) return;
       const isSame = filters.subcategoryId === subcategoryId;
       onFilterChange({
@@ -293,14 +304,12 @@ export default function ExpensesTable({
           header: 'Date',
           cell: (info) => {
             const dateValue = info.getValue();
-            return <span className="text-nowrap">{toYYYYMMDD(dateValue as string | Date)}</span>;
+            return <span className="nowrap">{toYYYYMMDD(dateValue as string | Date)}</span>;
           },
         }),
         columnHelper.accessor('amount', {
           header: 'Amount',
-          cell: (info) => (
-            <span className="text-danger text-nowrap">${info.getValue().toFixed(2)}</span>
-          ),
+          cell: (info) => <span className="strong nowrap">${info.getValue().toFixed(2)}</span>,
         }),
         columnHelper.accessor((row) => row.category?.name, {
           id: 'category',
@@ -332,7 +341,7 @@ export default function ExpensesTable({
                 const isPrivateUse = codePoint >= 0xe000 && codePoint <= 0xf8ff;
                 return (
                   <span
-                    className="d-inline-block lh-1"
+                    className="icon-glyph"
                     style={isPrivateUse ? { fontFamily: 'bootstrap-icons' } : undefined}
                   >
                     {decoded}
@@ -344,21 +353,22 @@ export default function ExpensesTable({
             };
 
             if (!category) {
-              return <span className="badge bg-secondary">{categoryName}</span>;
+              return <Badge label={categoryName} />;
             }
             const active = filters.categoryId === category.id;
             return (
-              <button
-                type="button"
-                onClick={(e) => handleCategoryFilter(category.id, e)}
-                className={`badge text-white d-inline-flex align-items-center gap-1 category-badge text-truncate ${active ? 'shadow-sm category-badge--active' : ''}`}
-                style={{ backgroundColor: bgColor }}
+              <Pill
+                label={categoryName}
+                color={bgColor}
+                size="sm"
+                icon={
+                  rawIcon ? <span className="category-badge-icon">{renderIcon()}</span> : undefined
+                }
+                className="category-badge"
+                isActive={active}
                 title={active ? 'Clear category filter' : `Filter by ${categoryName}`}
-              >
-                {rawIcon && <span className="me-1 category-badge-icon">{renderIcon()}</span>}
-                <span className="text-truncate">{categoryName}</span>
-                {active && <i className="bi bi-x ms-1" aria-label="Clear" />}
-              </button>
+                onClick={() => handleCategoryFilter(category.id)}
+              />
             );
           },
         }),
@@ -369,22 +379,20 @@ export default function ExpensesTable({
             const subcategory = row.original.subcategory;
             const subcategoryName = subcategory?.name || '-';
             if (!subcategory) return subcategoryName;
-            const colorCode = row.original.category?.colorCode;
+            const colorCode =
+              subcategoryColors.get(subcategory.id) || row.original.category?.colorCode;
             const bgColor = colorCode || '#6c757d';
             const active = filters.subcategoryId === subcategory.id;
             return (
-              <button
-                type="button"
-                onClick={(e) =>
-                  handleSubcategoryFilter(subcategory.id, row.original.category?.id, e)
-                }
-                className={`badge text-white category-badge badge-subcategory text-truncate ${active ? 'shadow-sm category-badge--active' : ''}`}
-                style={{ backgroundColor: bgColor }}
+              <Pill
+                label={subcategoryName}
+                color={bgColor}
+                size="sm"
+                className="category-badge"
+                isActive={active}
                 title={active ? 'Clear subcategory filter' : `Filter by ${subcategoryName}`}
-              >
-                <span className="text-truncate">{subcategoryName}</span>
-                {active && <i className="bi bi-x ms-1" aria-label="Clear" />}
-              </button>
+                onClick={() => handleSubcategoryFilter(subcategory.id, row.original.category?.id)}
+              />
             );
           },
         }),
@@ -393,7 +401,7 @@ export default function ExpensesTable({
           cell: (info) => {
             const desc = info.getValue() || '-';
             return (
-              <span className="d-inline-block text-truncate mw-12" title={desc}>
+              <span className="truncate description-cell" title={desc}>
                 {desc}
               </span>
             );
@@ -404,9 +412,8 @@ export default function ExpensesTable({
           cell: (info) => {
             const count = info.getValue() as number | undefined;
             return (
-              <span className="badge bg-light text-dark" title="Active attachments">
-                <i className="bi bi-paperclip me-1" aria-hidden="true"></i>
-                {count || 0}
+              <span className="nowrap text-subtle" title="Active attachments">
+                <i className="bi bi-paperclip" aria-hidden="true" /> {count || 0}
               </span>
             );
           },
@@ -418,12 +425,11 @@ export default function ExpensesTable({
             // Use itemCount from API or fall back to items array length
             const count = row.original.itemCount ?? row.original.items?.length ?? 0;
             if (count === 0) {
-              return <span className="text-muted">-</span>;
+              return <span className="text-subtle">-</span>;
             }
             return (
-              <span className="badge bg-info text-dark" title={`${count} line item(s)`}>
-                <i className="bi bi-list-ul me-1" aria-hidden="true"></i>
-                {count}
+              <span className="nowrap" title={`${count} line item(s)`}>
+                <i className="bi bi-list-ul" aria-hidden="true" /> {count}
               </span>
             );
           },
@@ -434,7 +440,7 @@ export default function ExpensesTable({
           cell: ({ row }) => {
             const tags = row.original.tags || [];
             if (tags.length === 0) {
-              return <span className="text-muted">-</span>;
+              return <span className="text-subtle">-</span>;
             }
             return (
               <div className="tag-list">
@@ -454,17 +460,18 @@ export default function ExpensesTable({
           id: 'actions',
           header: 'Actions',
           cell: ({ row }) => (
-            <button
-              className="btn btn-sm btn-outline-danger"
+            <Button
+              label={`Delete expense from ${row.original.date}`}
+              tooltip="Delete expense"
+              variant="ghost"
+              size="sm"
+              isIconOnly
+              icon={<i className="bi bi-trash" aria-hidden="true" />}
               onClick={(e) => {
                 e.stopPropagation();
                 handleDeleteClick(row.original);
               }}
-              aria-label={`Delete expense from ${row.original.date}`}
-              title="Delete expense"
-            >
-              <i className="bi bi-trash"></i>
-            </button>
+            />
           ),
         }),
       ]),
@@ -475,6 +482,7 @@ export default function ExpensesTable({
       handleTagFilter,
       filters.categoryId,
       filters.subcategoryId,
+      subcategoryColors,
     ],
   );
 
@@ -499,22 +507,22 @@ export default function ExpensesTable({
 
   // Render inline filter row
   const renderFilterRow = () => (
-    <tr className="table-filter-row bg-light">
+    <tr className="table-filter-row">
       {/* Date filter: Start and End date pickers */}
       <th>
-        <div className="d-flex gap-1 align-items-center">
+        <div className="date-pair">
           <input
             type="date"
-            className="form-control form-control-sm"
+            className="field__control"
             value={startDateValue}
             onChange={handleStartDateChange}
             aria-label="Start date"
             title="Start date"
           />
-          <span className="text-muted">-</span>
+          <span className="text-subtle">-</span>
           <input
             type="date"
-            className="form-control form-control-sm"
+            className="field__control"
             value={endDateValue}
             onChange={handleEndDateChange}
             aria-label="End date"
@@ -524,12 +532,12 @@ export default function ExpensesTable({
       </th>
       {/* Amount: no filter */}
       <th>
-        <span className="text-muted small">—</span>
+        <span className="text-subtle">—</span>
       </th>
       {/* Category filter */}
       <th>
         <select
-          className="form-select form-select-sm"
+          className="field__control"
           value={filters.categoryId || ''}
           onChange={handleCategorySelectChange}
           aria-label="Filter by category"
@@ -545,7 +553,7 @@ export default function ExpensesTable({
       {/* Subcategory filter */}
       <th>
         <select
-          className="form-select form-select-sm"
+          className="field__control"
           value={filters.subcategoryId || ''}
           onChange={handleSubcategorySelectChange}
           disabled={!filters.categoryId}
@@ -563,17 +571,17 @@ export default function ExpensesTable({
       </th>
       {/* Description column: no filter */}
       <th>
-        <span className="text-muted small">—</span>
+        <span className="text-subtle">—</span>
       </th>
       {/* Att column: no filter */}
       <th>
-        <span className="text-muted small">—</span>
+        <span className="text-subtle">—</span>
       </th>
       {/* Items column: Item name filter */}
       <th>
         <input
           type="text"
-          className="form-control form-control-sm"
+          className="field__control"
           placeholder="Search..."
           value={itemNameInput}
           onChange={(e) => setItemNameInput(e.target.value)}
@@ -590,133 +598,158 @@ export default function ExpensesTable({
         />
       </th>
       {/* Actions: Clear button */}
-      <th className="text-center">
+      <th className="center">
         {hasActiveFilters && (
-          <button
-            className="btn btn-sm btn-outline-secondary"
+          <Button
+            label="Clear all filters"
+            tooltip="Clear all filters"
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            icon={<i className="bi bi-x-circle" aria-hidden="true" />}
             onClick={handleClearFilters}
-            aria-label="Clear all filters"
-            title="Clear all filters"
-          >
-            <i className="bi bi-x-circle"></i>
-          </button>
+          />
         )}
       </th>
     </tr>
   );
 
+  // Kept here: the list, and the fold with it, is replaced while a filter loads.
+  const [filtersOpen, setFiltersOpen] = useState(
+    () => !!window.matchMedia?.('(min-width: 48rem)').matches,
+  );
+  const activeFilterCount = [
+    filters.categoryId,
+    filters.subcategoryId,
+    // The current month is the starting view, not a filter the user turned on.
+    filters.startDate !== getDefaultStartDate() || filters.endDate !== getDefaultEndDate(),
+    filters.itemName,
+    filters.tagIds?.length,
+  ].filter(Boolean).length;
+
   const renderMobileFilters = () => (
-    <section className="expenses-mobile-filters d-xxl-none" aria-label="Expense filters">
-      <div className="row g-2">
-        <div className="col-6">
-          <label className="form-label small mb-1" htmlFor="mobile-start-date">
-            From
-          </label>
-          <input
-            type="date"
-            id="mobile-start-date"
-            className="form-control form-control-sm"
-            value={startDateValue}
-            onChange={handleStartDateChange}
-          />
-        </div>
-        <div className="col-6">
-          <label className="form-label small mb-1" htmlFor="mobile-end-date">
-            To
-          </label>
-          <input
-            type="date"
-            id="mobile-end-date"
-            className="form-control form-control-sm"
-            value={endDateValue}
-            onChange={handleEndDateChange}
-          />
-        </div>
-        <div className="col-12 col-sm-6">
-          <label className="form-label small mb-1" htmlFor="mobile-expense-sort">
-            Sort
-          </label>
-          <select
-            id="mobile-expense-sort"
-            className="form-select form-select-sm"
-            value={mobileSortValue}
-            onChange={handleMobileSortChange}
-          >
-            <option value="amount-desc">Amount: high to low</option>
-            <option value="amount-asc">Amount: low to high</option>
-            <option value="date-desc">Date: newest first</option>
-            <option value="date-asc">Date: oldest first</option>
-          </select>
-        </div>
-        <div className="col-12 col-sm-6">
-          <label className="form-label small mb-1" htmlFor="mobile-category-filter">
-            Category
-          </label>
-          <select
-            id="mobile-category-filter"
-            className="form-select form-select-sm"
-            value={filters.categoryId || ''}
-            onChange={handleCategorySelectChange}
-          >
-            <option value="">All categories</option>
-            {categories?.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="col-12 col-sm-6">
-          <label className="form-label small mb-1" htmlFor="mobile-subcategory-filter">
-            Subcategory
-          </label>
-          <select
-            id="mobile-subcategory-filter"
-            className="form-select form-select-sm"
-            value={filters.subcategoryId || ''}
-            onChange={handleSubcategorySelectChange}
-            disabled={!filters.categoryId}
-          >
-            <option value="">All subcategories</option>
-            {(subcategories || [])
-              .filter((subcategory) => subcategory.categoryId === filters.categoryId)
-              .map((subcategory) => (
-                <option key={subcategory.id} value={subcategory.id}>
-                  {subcategory.name}
+    <section className="expenses-mobile-filters table-narrow" aria-label="Expense filters">
+      {/* Folded on a phone, so the expenses start on the first screen. */}
+      <details
+        className="filters-fold"
+        open={filtersOpen}
+        onToggle={(event) => setFiltersOpen(event.currentTarget.open)}
+      >
+        <summary>{activeFilterCount ? `Filters (${activeFilterCount} on)` : 'Filters'}</summary>
+        <div className="filter-grid">
+          <div className="field">
+            <label className="field__label" htmlFor="mobile-start-date">
+              From
+            </label>
+            <input
+              type="date"
+              id="mobile-start-date"
+              className="field__control"
+              value={startDateValue}
+              onChange={handleStartDateChange}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="mobile-end-date">
+              To
+            </label>
+            <input
+              type="date"
+              id="mobile-end-date"
+              className="field__control"
+              value={endDateValue}
+              onChange={handleEndDateChange}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="mobile-expense-sort">
+              Sort
+            </label>
+            <select
+              id="mobile-expense-sort"
+              className="field__control"
+              value={mobileSortValue}
+              onChange={handleMobileSortChange}
+            >
+              <option value="amount-desc">Amount: high to low</option>
+              <option value="amount-asc">Amount: low to high</option>
+              <option value="date-desc">Date: newest first</option>
+              <option value="date-asc">Date: oldest first</option>
+            </select>
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="mobile-category-filter">
+              Category
+            </label>
+            <select
+              id="mobile-category-filter"
+              className="field__control"
+              value={filters.categoryId || ''}
+              onChange={handleCategorySelectChange}
+            >
+              <option value="">All categories</option>
+              {categories?.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
                 </option>
               ))}
-          </select>
-        </div>
-        <div className="col-12">
-          <label className="form-label small mb-1" htmlFor="mobile-item-name-filter">
-            Item name
-          </label>
-          <input
-            type="text"
-            id="mobile-item-name-filter"
-            className="form-control form-control-sm"
-            placeholder="Search line items"
-            value={itemNameInput}
-            onChange={(event) => setItemNameInput(event.target.value)}
-          />
-        </div>
-        <div className="col-12">
-          <label className="form-label small mb-1">Tags</label>
-          <TagFilterSelect
-            tags={allTags}
-            selectedTagIds={filters.tagIds || []}
-            onChange={handleTagFilterChange}
-            placeholder="Filter by tag..."
-          />
-        </div>
-        {hasActiveFilters && (
-          <div className="col-12">
-            <button className="btn btn-outline-secondary btn-sm" onClick={handleClearFilters}>
-              Clear filters
-            </button>
+            </select>
           </div>
-        )}
-      </div>
+          <div className="field">
+            <label className="field__label" htmlFor="mobile-subcategory-filter">
+              Subcategory
+            </label>
+            <select
+              id="mobile-subcategory-filter"
+              className="field__control"
+              value={filters.subcategoryId || ''}
+              onChange={handleSubcategorySelectChange}
+              disabled={!filters.categoryId}
+            >
+              <option value="">All subcategories</option>
+              {(subcategories || [])
+                .filter((subcategory) => subcategory.categoryId === filters.categoryId)
+                .map((subcategory) => (
+                  <option key={subcategory.id} value={subcategory.id}>
+                    {subcategory.name}
+                  </option>
+                ))}
+            </select>
+          </div>
+          <div className="field span-all">
+            <label className="field__label" htmlFor="mobile-item-name-filter">
+              Item name
+            </label>
+            <input
+              type="text"
+              id="mobile-item-name-filter"
+              className="field__control"
+              placeholder="Search line items"
+              value={itemNameInput}
+              onChange={(event) => setItemNameInput(event.target.value)}
+            />
+          </div>
+          <div className="field span-all">
+            <label className="field__label">Tags</label>
+            <TagFilterSelect
+              tags={allTags}
+              selectedTagIds={filters.tagIds || []}
+              onChange={handleTagFilterChange}
+              placeholder="Filter by tag..."
+            />
+          </div>
+        </div>
+      </details>
+      {hasActiveFilters && (
+        <div className="filters-clear">
+          <Button
+            label="Clear filters"
+            variant="secondary"
+            size="sm"
+            onClick={handleClearFilters}
+          />
+        </div>
+      )}
     </section>
   );
 
@@ -730,84 +763,89 @@ export default function ExpensesTable({
 
         return (
           <article className="expense-mobile-row" key={expense.id}>
-            <div className="expense-mobile-row__header d-flex justify-content-between align-items-center gap-2">
-              <span className="text-nowrap">{toYYYYMMDD(expense.date)}</span>
-              <strong className="text-danger text-nowrap">${expense.amount.toFixed(2)}</strong>
+            <div className="expense-mobile-row__header row-between">
+              <span className="nowrap">{toYYYYMMDD(expense.date)}</span>
+              <strong className="nowrap">${expense.amount.toFixed(2)}</strong>
             </div>
 
-            <div className="expense-mobile-row__details d-flex flex-wrap align-items-center gap-2 mt-2">
+            <div className="expense-mobile-row__details chip-row">
               {category ? (
-                <button
-                  type="button"
-                  className="badge text-white category-badge expenses-mobile-row__category"
-                  style={{ backgroundColor: category.colorCode || '#6c757d' }}
-                  onClick={(event) => handleCategoryFilter(category.id, event)}
-                  title={`Filter by ${category.name}`}
-                >
-                  {category.name}
-                </button>
+                <Pill
+                  label={category.name}
+                  color={category.colorCode}
+                  size="sm"
+                  className="category-badge"
+                  isActive={filters.categoryId === category.id}
+                  title={
+                    filters.categoryId === category.id
+                      ? 'Clear category filter'
+                      : `Filter by ${category.name}`
+                  }
+                  onClick={() => handleCategoryFilter(category.id)}
+                />
               ) : (
-                <span className="badge bg-secondary">Uncategorized</span>
+                <Badge label="Uncategorized" />
               )}
               {subcategory && (
-                <button
-                  type="button"
-                  className="badge text-white badge-subcategory expenses-mobile-row__category"
-                  style={{ backgroundColor: category?.colorCode || '#6c757d' }}
-                  onClick={(event) => handleSubcategoryFilter(subcategory.id, category?.id, event)}
-                  title={`Filter by ${subcategory.name}`}
-                >
-                  {subcategory.name}
-                </button>
+                <Pill
+                  label={subcategory.name}
+                  color={subcategoryColors.get(subcategory.id) || category?.colorCode}
+                  size="sm"
+                  className="category-badge"
+                  isActive={filters.subcategoryId === subcategory.id}
+                  title={
+                    filters.subcategoryId === subcategory.id
+                      ? 'Clear subcategory filter'
+                      : `Filter by ${subcategory.name}`
+                  }
+                  onClick={() => handleSubcategoryFilter(subcategory.id, category?.id)}
+                />
               )}
               {itemCount > 0 && (
-                <span className="badge bg-info text-dark" title={`${itemCount} line item(s)`}>
-                  <i className="bi bi-list-ul me-1" aria-hidden="true"></i>
-                  {itemCount}
+                <span title={`${itemCount} line item(s)`}>
+                  <i className="bi bi-list-ul" aria-hidden="true" /> {itemCount}
                 </span>
               )}
               {(expense.attachmentCount || 0) > 0 && (
-                <span className="badge bg-light text-dark" title="Active attachments">
-                  <i className="bi bi-paperclip me-1" aria-hidden="true"></i>
-                  {expense.attachmentCount}
+                <span title="Active attachments">
+                  <i className="bi bi-paperclip" aria-hidden="true" /> {expense.attachmentCount}
                 </span>
               )}
             </div>
 
             {expense.description && (
-              <p className="expense-mobile-row__description text-muted small mb-0 mt-2">
-                {expense.description}
-              </p>
+              <p className="expense-mobile-row__description text-subtle">{expense.description}</p>
             )}
 
-            <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
+            <div className="chip-row">
               {tags.map((tag) => (
                 <TagBadge
                   key={tag.id}
                   tag={tag}
                   size="sm"
+                  isActive={filters.tagIds?.includes(tag.id)}
                   onClick={() => handleTagFilter(tag.id)}
                 />
               ))}
-              <div className="expense-mobile-row__actions d-flex gap-2 ms-auto">
-                <button
-                  type="button"
-                  className="btn btn-outline-primary btn-sm"
+              <div className="expense-mobile-row__actions push-end">
+                <Button
+                  label={`Edit expense from ${toYYYYMMDD(expense.date)}`}
+                  tooltip="Edit expense"
+                  variant="secondary"
+                  size="sm"
+                  isIconOnly
+                  icon={<i className="bi bi-pencil" aria-hidden="true" />}
                   onClick={() => handleEdit(expense)}
-                  aria-label={`Edit expense from ${toYYYYMMDD(expense.date)}`}
-                  title="Edit expense"
-                >
-                  <i className="bi bi-pencil" aria-hidden="true"></i>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline-danger btn-sm"
+                />
+                <Button
+                  label={`Delete expense from ${toYYYYMMDD(expense.date)}`}
+                  tooltip="Delete expense"
+                  variant="secondary"
+                  size="sm"
+                  isIconOnly
+                  icon={<i className="bi bi-trash" aria-hidden="true" />}
                   onClick={() => handleDeleteClick(expense)}
-                  aria-label={`Delete expense from ${toYYYYMMDD(expense.date)}`}
-                  title="Delete expense"
-                >
-                  <i className="bi bi-trash" aria-hidden="true"></i>
-                </button>
+                />
               </div>
             </div>
           </article>
@@ -816,88 +854,71 @@ export default function ExpensesTable({
     </div>
   );
 
-  if (isLoading) {
-    return (
-      <div className="card">
-        <div className="card-body text-center py-5">
-          <div className="spinner-border text-primary" role="status">
-            <span className="visually-hidden">Loading expenses...</span>
-          </div>
-          <p className="mt-3 mb-0">Loading expenses...</p>
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <Spinner label="Loading expenses..." />;
 
   if (error) {
     return (
-      <div className="card">
-        <div className="card-body">
-          <div className="alert alert-danger" role="alert">
-            <h5 className="alert-heading">Error Loading Expenses</h5>
-            <p className="mb-0">{(error as Error).message || 'Failed to load expenses'}</p>
-          </div>
-        </div>
-      </div>
+      <Banner
+        status="error"
+        title="Error Loading Expenses"
+        description={(error as Error).message || 'Failed to load expenses'}
+      />
     );
   }
 
   return (
     <>
-      <div className="card">
-        <div className="card-header py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <h6 className="mb-0">Expenses</h6>
-          <div className="d-flex flex-wrap justify-content-end align-items-center gap-2 gap-sm-3">
-            <span className="text-muted small">
-              Total Amount:{' '}
-              <strong className="text-danger">
-                $
-                {data?.summary?.totalAmount?.toLocaleString('en-US', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                }) || '0.00'}
-              </strong>
-            </span>
-            <span className="text-muted small">
-              Count: <strong>{data?.pagination.total || 0}</strong>
-            </span>
-          </div>
+      <Card padding={0}>
+        <div className="table-totals">
+          <span>
+            Total Amount:{' '}
+            <strong className="figure">
+              $
+              {data?.summary?.totalAmount?.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              }) || '0.00'}
+            </strong>
+          </span>
+          <span className="text-subtle">
+            Count: <strong>{data?.pagination.total || 0}</strong>
+          </span>
         </div>
-        <div className="card-body p-0">
+        <div>
           {renderMobileFilters()}
-          <div className="d-xxl-none">
+          <div className="table-narrow">
             {data?.data.length ? (
               renderMobileExpenseList()
             ) : (
-              <div className="text-center py-4">
-                <h6 className="text-muted mb-1">No expenses found</h6>
-                <p className="text-muted small mb-0">
-                  {hasActiveFilters
+              <EmptyState
+                isCompact
+                headingLevel={3}
+                title="No expenses found"
+                description={
+                  hasActiveFilters
                     ? 'Try adjusting your filters or clear them to see all expenses.'
-                    : 'Start by adding your first expense above.'}
-                </p>
-              </div>
+                    : 'Start by adding your first expense above.'
+                }
+              />
             )}
           </div>
-          <div className="table-responsive d-none d-xxl-block">
-            <table className="table table-hover table-sm mb-0 expenses-table">
+          <div className="scroll-x table-wide">
+            <table className="data-table expenses-table">
               <thead>
                 {table.getHeaderGroups().map((headerGroup) => (
                   <tr key={headerGroup.id}>
                     {headerGroup.headers.map((header) => (
-                      <th key={header.id} className="user-select-none">
+                      <th key={header.id} className="no-select">
                         {header.isPlaceholder ? null : (
                           <div
                             {...{
-                              className: header.column.getCanSort()
-                                ? 'cursor-pointer d-flex align-items-center gap-1'
-                                : '',
+                              className: header.column.getCanSort() ? 'sort-header' : '',
                               onClick: header.column.getToggleSortingHandler(),
                             }}
                           >
                             <table.FlexRender header={header} />
                             {header.column.getCanSort() && (
-                              <span className="ms-1">
+                              <span>
                                 {{
                                   asc: '↑',
                                   desc: '↓',
@@ -916,13 +937,17 @@ export default function ExpensesTable({
               <tbody>
                 {!data || data.data.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="text-center py-4">
-                      <h6 className="text-muted mb-1">No expenses found</h6>
-                      <p className="text-muted small mb-0">
-                        {hasActiveFilters
-                          ? 'Try adjusting your filters or clear them to see all expenses.'
-                          : 'Start by adding your first expense above.'}
-                      </p>
+                    <td colSpan={9}>
+                      <EmptyState
+                        isCompact
+                        headingLevel={3}
+                        title="No expenses found"
+                        description={
+                          hasActiveFilters
+                            ? 'Try adjusting your filters or clear them to see all expenses.'
+                            : 'Start by adding your first expense above.'
+                        }
+                      />
                     </td>
                   </tr>
                 ) : (
@@ -957,82 +982,48 @@ export default function ExpensesTable({
 
           {/* Pagination */}
           {data && data.pagination.total > 0 && (
-            <div className="card-footer bg-white py-2">
-              <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div className="d-flex align-items-center gap-2">
-                  <label htmlFor="pageSize" className="text-muted small mb-0">
-                    Show:
-                  </label>
-                  <select
-                    id="pageSize"
-                    className="form-select form-select-sm w-auto"
-                    value={pagination.pageSize}
-                    onChange={(e) => {
-                      const newSize = Number(e.target.value);
-                      setPagination({ pageIndex: 0, pageSize: newSize });
-                    }}
-                    aria-label="Select page size"
-                  >
-                    <option value={5}>5</option>
-                    <option value={10}>10</option>
-                    <option value={15}>15</option>
-                    <option value={20}>20</option>
-                  </select>
-                  <span className="text-muted small">
-                    Showing {pagination.pageIndex * pagination.pageSize + 1} to{' '}
-                    {Math.min(
-                      (pagination.pageIndex + 1) * pagination.pageSize,
-                      data.pagination.total,
-                    )}{' '}
-                    of {data.pagination.total}
-                  </span>
-                </div>
-                {table.getPageCount() > 1 && (
-                  <nav className="pagination-scroll" aria-label="Expense table pagination">
-                    <ul className="pagination pagination-sm mb-0">
-                      <li className={`page-item ${!table.getCanPreviousPage() ? 'disabled' : ''}`}>
-                        <button
-                          className="page-link"
-                          onClick={() => table.previousPage()}
-                          disabled={!table.getCanPreviousPage()}
-                          aria-label="Previous page"
-                        >
-                          Previous
-                        </button>
-                      </li>
-                      {[...Array(table.getPageCount())].map((_, i) => (
-                        <li
-                          key={i}
-                          className={`page-item ${pagination.pageIndex === i ? 'active' : ''}`}
-                        >
-                          <button
-                            className="page-link"
-                            onClick={() => table.setPageIndex(i)}
-                            aria-label={`Page ${i + 1}`}
-                            aria-current={pagination.pageIndex === i ? 'page' : undefined}
-                          >
-                            {i + 1}
-                          </button>
-                        </li>
-                      ))}
-                      <li className={`page-item ${!table.getCanNextPage() ? 'disabled' : ''}`}>
-                        <button
-                          className="page-link"
-                          onClick={() => table.nextPage()}
-                          disabled={!table.getCanNextPage()}
-                          aria-label="Next page"
-                        >
-                          Next
-                        </button>
-                      </li>
-                    </ul>
-                  </nav>
-                )}
+            <div className="table-pager">
+              <div className="chip-row">
+                <label htmlFor="pageSize" className="text-subtle">
+                  Show:
+                </label>
+                <select
+                  id="pageSize"
+                  className="field__control page-size"
+                  value={pagination.pageSize}
+                  onChange={(e) => {
+                    const newSize = Number(e.target.value);
+                    setPagination({ pageIndex: 0, pageSize: newSize });
+                  }}
+                  aria-label="Select page size"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={15}>15</option>
+                  <option value={20}>20</option>
+                </select>
+                <span className="text-subtle">
+                  Showing {pagination.pageIndex * pagination.pageSize + 1} to{' '}
+                  {Math.min(
+                    (pagination.pageIndex + 1) * pagination.pageSize,
+                    data.pagination.total,
+                  )}{' '}
+                  of {data.pagination.total}
+                </span>
               </div>
+              {table.getPageCount() > 1 && (
+                <Pagination
+                  label="Expense table pagination"
+                  page={pagination.pageIndex + 1}
+                  totalPages={table.getPageCount()}
+                  onChange={(page) => table.setPageIndex(page - 1)}
+                  size="sm"
+                />
+              )}
             </div>
           )}
         </div>
-      </div>
+      </Card>
 
       <DeleteConfirmModal
         isOpen={deleteModalOpen}

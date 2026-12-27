@@ -1,3 +1,7 @@
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Text } from '@astryxdesign/core/Text';
 import { Fragment, useState } from 'react';
 import {
   errorMessage,
@@ -98,38 +102,36 @@ export function BudgetRow(props: BudgetRowProps) {
   const inYear = yearRange(year);
   const yearSpent = spentIn(inYear);
 
-  return (
-    <li className="list-group-item">
-      <div className="d-flex flex-wrap align-items-center gap-2">
+  const row = (
+    <VStack gap={2}>
+      <HStack gap={2} wrap="wrap" vAlign="center">
         {node.color && (
-          <span
-            className="budget-row__dot"
-            style={{ backgroundColor: node.color }}
-            aria-hidden="true"
-          />
+          <span className="color-dot" style={{ backgroundColor: node.color }} aria-hidden="true" />
         )}
-        <span className="fw-semibold">{node.name}</span>
+        <Text weight="semibold">{node.name}</Text>
         {node.subs.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-link btn-sm"
+          <Button
+            label={`Show ${node.name} subcategories`}
+            variant="ghost"
+            size="sm"
             aria-expanded={isOpen}
-            aria-label={`Show ${node.name} subcategories`}
             onClick={() => setIsOpen((open) => !open)}
           >
             Subcategories {isOpen ? '−' : '+'}
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          className="btn btn-outline-primary btn-sm ms-auto"
-          aria-label={`Add budget to ${name}`}
-          disabled={disabled}
-          onClick={() => openForm(NEW)}
-        >
-          Add budget
-        </button>
-      </div>
+        <span className="push-end">
+          <Button
+            label={`Add budget to ${name}`}
+            variant="secondary"
+            size="sm"
+            isDisabled={disabled}
+            onClick={() => openForm(NEW)}
+          >
+            Add budget
+          </Button>
+        </span>
+      </HStack>
       {renderForm(NEW)}
 
       {node.budgets.map((budget) => (
@@ -158,7 +160,7 @@ export function BudgetRow(props: BudgetRowProps) {
         />
       )}
       {node.budgets.length === 0 && !node.fromSubs && (
-        <div className="budget-line text-muted">
+        <div className="budget-line text-subtle">
           {yearSpent !== undefined
             ? `not set, spent ${formatMoney(yearSpent)}`
             : unavailable
@@ -168,7 +170,7 @@ export function BudgetRow(props: BudgetRowProps) {
       )}
 
       {isOpen && (
-        <ul className="list-group list-group-flush budget-row__subs">
+        <ul className="stack-list budget-row__subs">
           {node.subs.map((sub) => (
             <BudgetRow
               key={sub.id}
@@ -184,6 +186,8 @@ export function BudgetRow(props: BudgetRowProps) {
           ))}
         </ul>
       )}
-    </li>
+    </VStack>
   );
+
+  return <li>{kind === 'category' ? <Card>{row}</Card> : row}</li>;
 }

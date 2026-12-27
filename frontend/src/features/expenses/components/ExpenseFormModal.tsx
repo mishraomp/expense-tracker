@@ -1,4 +1,4 @@
-import { createPortal } from 'react-dom';
+import { AppDialog } from '@/components/ui/AppDialog';
 import ExpenseForm from './ExpenseForm';
 import type { Expense } from '../types/expense.types';
 
@@ -17,28 +17,14 @@ export default function ExpenseFormModal({
 }: ExpenseFormModalProps) {
   if (!isOpen) return null;
 
-  return createPortal(
-    <>
-      <div className="modal show d-block z-modal" role="dialog" aria-modal="true">
-        <div className="modal-dialog modal-xl modal-dialog-scrollable-viewport" role="document">
-          <div className="modal-content">
-            <div className="modal-header">
-              <h5 className="modal-title">{expense ? 'Edit Expense' : 'Add New Expense'}</h5>
-              <button
-                type="button"
-                className="btn-close"
-                aria-label="Close"
-                onClick={onClose}
-              ></button>
-            </div>
-            <div className="modal-body">
-              <ExpenseForm expense={expense || undefined} onSuccess={onSaved} onCancel={onClose} />
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="modal-backdrop show z-modal-backdrop"></div>
-    </>,
-    document.body,
+  return (
+    <AppDialog
+      isOpen
+      onClose={onClose}
+      title={expense ? 'Edit Expense' : 'Add New Expense'}
+      width="56rem"
+    >
+      <ExpenseForm expense={expense || undefined} onSuccess={onSaved} onCancel={onClose} />
+    </AppDialog>
   );
 }

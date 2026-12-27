@@ -1,3 +1,4 @@
+import { Button } from '@astryxdesign/core/Button';
 export function DownloadTemplateButton() {
   const handleDownload = () => {
     // Every column is required. Accepted date formats: MM/DD/YYYY or YYYY-MM-DD.
@@ -28,9 +29,11 @@ export function DownloadTemplateButton() {
   };
 
   return (
-    <button onClick={handleDownload} className="btn btn-outline-secondary">
-      <i className="bi bi-download me-2" aria-hidden="true"></i>
-      Download Template
-    </button>
+    <Button
+      label="Download Template"
+      variant="secondary"
+      icon={<i className="bi bi-download" aria-hidden="true" />}
+      onClick={handleDownload}
+    />
   );
 }

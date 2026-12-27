@@ -1,3 +1,8 @@
+import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Spinner } from '@astryxdesign/core/Spinner';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import type { CreateExpenseInput, Expense } from '../types/expense.types';
@@ -268,517 +273,497 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
     : subtotalForDisplay + totalTaxForDisplay;
 
   return (
-    <div className="card">
-      <div className="card-body p-2">
-        <h6 className="card-title mb-2">{isEditMode ? 'Edit Expense' : 'Add New Expense'}</h6>
-        <form onSubmit={handleSubmit(onSubmit, () => setTagsMissing(selectedTagIds.length === 0))}>
-          <div className="row g-2">
-            <div className="col-md-6">
-              <label htmlFor="amount" className="form-label small mb-1">
-                Amount <span className="text-danger">*</span>
-              </label>
-              <div className="input-group">
-                <span className="input-group-text">$</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  className={`form-control ${errors.amount ? 'is-invalid' : ''}`}
-                  id="amount"
-                  placeholder="0.00"
-                  aria-label="Expense amount"
-                  aria-describedby="amount-error"
-                  aria-required="true"
-                  {...register('amount', {
-                    required: 'Amount is required',
-                    min: { value: 0.01, message: 'Amount must be positive' },
-                    valueAsNumber: true,
-                  })}
-                />
-                {errors.amount && (
-                  <div id="amount-error" className="invalid-feedback">
-                    {errors.amount.message}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="col-md-6">
-              <label htmlFor="date" className="form-label small mb-1">
-                Date <span className="text-danger">*</span>
-              </label>
+    <VStack gap={4}>
+      <form onSubmit={handleSubmit(onSubmit, () => setTagsMissing(selectedTagIds.length === 0))}>
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="amount" className="field__label">
+              Amount <span className="text-over">*</span>
+            </label>
+            <div className="field">
               <input
-                type="date"
-                className={`form-control ${errors.date ? 'is-invalid' : ''}`}
-                id="date"
-                aria-label="Expense date"
-                aria-describedby="date-error"
+                type="number"
+                step="0.01"
+                className="field__control"
+                id="amount"
+                aria-invalid={!!errors.amount}
+                placeholder="0.00"
+                aria-label="Expense amount"
+                aria-describedby="amount-error"
                 aria-required="true"
-                {...register('date', { required: 'Date is required' })}
-              />
-              {errors.date && (
-                <div id="date-error" className="invalid-feedback">
-                  {errors.date.message}
-                </div>
-              )}
-            </div>
-
-            <div className="col-12">
-              <label htmlFor="categoryId" className="form-label small mb-1">
-                Category <span className="text-danger">*</span>
-              </label>
-              <select
-                className={`form-select ${errors.categoryId ? 'is-invalid' : ''}`}
-                id="categoryId"
-                aria-label="Expense category"
-                aria-describedby="category-error"
-                aria-required="true"
-                disabled={categoriesLoading}
-                {...register('categoryId', { required: 'Category is required' })}
-              >
-                <option value="">Select a category</option>
-                {categories?.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-              {errors.categoryId && (
-                <div id="category-error" className="invalid-feedback">
-                  {errors.categoryId.message}
-                </div>
-              )}
-            </div>
-
-            <div className="col-12">
-              <SubcategorySelector
-                categoryId={selectedCategoryId}
-                value={watch('subcategoryId') || ''}
-                onChange={(val) =>
-                  setValue('subcategoryId', val || undefined, {
-                    shouldValidate: !!errors.subcategoryId,
-                  })
-                }
-                disabled={categoriesLoading}
-                label="Subcategory *"
-                placeholder="Select a subcategory"
-              />
-              {errors.subcategoryId && (
-                <div className="invalid-feedback d-block" role="alert">
-                  {errors.subcategoryId.message}
-                </div>
-              )}
-            </div>
-
-            <div className="col-12">
-              <label htmlFor="description" className="form-label small mb-1">
-                Description <span className="text-danger">*</span>
-              </label>
-              <textarea
-                className={`form-control ${errors.description ? 'is-invalid' : ''}`}
-                id="description"
-                rows={2}
-                placeholder="Merchant and what was bought"
-                aria-label="Expense description"
-                aria-required="true"
-                maxLength={500}
-                {...register('description', {
-                  required: 'Description is required',
-                  pattern: { value: /\S/, message: 'Description is required' },
+                {...register('amount', {
+                  required: 'Amount is required',
+                  min: { value: 0.01, message: 'Amount must be positive' },
+                  valueAsNumber: true,
                 })}
               />
-              {errors.description && (
-                <div className="invalid-feedback d-block" role="alert">
-                  {errors.description.message}
-                </div>
-              )}
-              <div className="form-text small" aria-live="polite">
-                {descriptionLength} / 500 characters
-              </div>
-            </div>
-
-            <div className="col-12">
-              <label className="form-label small mb-1">
-                Tags <span className="text-danger">*</span>
-              </label>
-              <TagSelector
-                tags={tags}
-                selectedTagIds={selectedTagIds}
-                onChange={setSelectedTagIds}
-                onCreateTag={async (name) => {
-                  try {
-                    const newTag = await createTag.mutateAsync({ name });
-                    setSelectedTagIds([...selectedTagIds, newTag.id]);
-                  } catch {
-                    // Error handled by mutation
-                  }
-                }}
-                placeholder="Add tags..."
-                disabled={isSubmitting}
-                isLoading={tagsLoading || createTag.isPending}
-              />
-              {tagsMissing && selectedTagIds.length === 0 && (
-                <div className="invalid-feedback d-block" role="alert">
-                  At least one tag is required
+              {errors.amount && (
+                <div id="amount-error" className="field__error">
+                  {errors.amount.message}
                 </div>
               )}
             </div>
+          </div>
 
-            {/* Tax Applicability Section */}
-            <div className="col-12">
-              <div className="border-top pt-2">
-                <label className="form-label small fw-semibold mb-2 d-block">Tax Settings</label>
-                <div className="row g-2">
-                  <div className="col-md-6">
-                    <div className="form-check">
-                      <input
-                        className="form-check-input"
-                        type="checkbox"
-                        id="gstApplicable"
-                        aria-label="Apply GST (5%)"
-                        {...register('gstApplicable')}
-                      />
-                      <label className="form-check-label" htmlFor="gstApplicable">
-                        Apply GST <span className="text-muted small">(5%)</span>
-                      </label>
-                    </div>
-                  </div>
-                  <div className="col-md-6">
-                    <div className="form-check">
-                      <input
-                        className="form-check-input"
-                        type="checkbox"
-                        id="pstApplicable"
-                        aria-label="Apply PST (7%)"
-                        {...register('pstApplicable')}
-                      />
-                      <label className="form-check-label" htmlFor="pstApplicable">
-                        Apply PST <span className="text-muted small">(7%)</span>
-                      </label>
-                    </div>
-                  </div>
-                </div>
-                {/* Tax Summary Display */}
-                {(watchedGstApplicable || watchedPstApplicable) && subtotalForDisplay > 0 && (
-                  <div className="alert alert-info small mt-2 mb-0 py-1 px-2">
-                    <div className="d-flex justify-content-between mb-1">
-                      <span>Subtotal:</span>
-                      <span className="fw-semibold">${subtotalForDisplay.toFixed(2)}</span>
-                    </div>
-                    {watchedGstApplicable && (
-                      <div className="d-flex justify-content-between mb-1">
-                        <span>GST (5%):</span>
-                        <span className="fw-semibold">${gstAmountForDisplay.toFixed(2)}</span>
-                      </div>
-                    )}
-                    {watchedPstApplicable && (
-                      <div className="d-flex justify-content-between mb-1">
-                        <span>PST (7%):</span>
-                        <span className="fw-semibold">${pstAmountForDisplay.toFixed(2)}</span>
-                      </div>
-                    )}
-                    <div className="border-top pt-1 d-flex justify-content-between">
-                      <span className="fw-bold">Total with Tax:</span>
-                      <span className="fw-bold text-success">
-                        ${totalWithTaxForDisplay.toFixed(2)}
-                      </span>
-                    </div>
-                  </div>
-                )}
+          <div className="field">
+            <label htmlFor="date" className="field__label">
+              Date <span className="text-over">*</span>
+            </label>
+            <input
+              type="date"
+              className="field__control"
+              id="date"
+              aria-invalid={!!errors.date}
+              aria-label="Expense date"
+              aria-describedby="date-error"
+              aria-required="true"
+              {...register('date', { required: 'Date is required' })}
+            />
+            {errors.date && (
+              <div id="date-error" className="field__error">
+                {errors.date.message}
               </div>
+            )}
+          </div>
+
+          <div className="field span-all">
+            <label htmlFor="categoryId" className="field__label">
+              Category <span className="text-over">*</span>
+            </label>
+            <select
+              className="field__control"
+              id="categoryId"
+              aria-invalid={!!errors.categoryId}
+              aria-label="Expense category"
+              aria-describedby="category-error"
+              aria-required="true"
+              disabled={categoriesLoading}
+              {...register('categoryId', { required: 'Category is required' })}
+            >
+              <option value="">Select a category</option>
+              {categories?.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+            {errors.categoryId && (
+              <div id="category-error" className="field__error">
+                {errors.categoryId.message}
+              </div>
+            )}
+          </div>
+
+          <div className="field span-all">
+            <SubcategorySelector
+              categoryId={selectedCategoryId}
+              value={watch('subcategoryId') || ''}
+              onChange={(val) =>
+                setValue('subcategoryId', val || undefined, {
+                  shouldValidate: !!errors.subcategoryId,
+                })
+              }
+              disabled={categoriesLoading}
+              label="Subcategory *"
+              placeholder="Select a subcategory"
+            />
+            {errors.subcategoryId && (
+              <div className="field__error" role="alert">
+                {errors.subcategoryId.message}
+              </div>
+            )}
+          </div>
+
+          <div className="field span-all">
+            <label htmlFor="description" className="field__label">
+              Description <span className="text-over">*</span>
+            </label>
+            <textarea
+              className="field__control"
+              id="description"
+              aria-invalid={!!errors.description}
+              rows={2}
+              placeholder="Merchant and what was bought"
+              aria-label="Expense description"
+              aria-required="true"
+              maxLength={500}
+              {...register('description', {
+                required: 'Description is required',
+                pattern: { value: /\S/, message: 'Description is required' },
+              })}
+            />
+            {errors.description && (
+              <div className="field__error" role="alert">
+                {errors.description.message}
+              </div>
+            )}
+            <div className="text-subtle" aria-live="polite">
+              {descriptionLength} / 500 characters
             </div>
+          </div>
 
-            {/* Line Items Section - For new expenses: inline form, for edit mode: manager component */}
-            {!isEditMode && (
-              <div className="col-12">
-                <div className="d-flex align-items-center justify-content-between mb-2">
-                  <button
-                    type="button"
-                    className="btn btn-link btn-sm p-0 text-decoration-none"
-                    onClick={() => setShowItems(!showItems)}
-                  >
-                    <i className={`bi bi-${showItems ? 'chevron-down' : 'chevron-right'} me-1`}></i>
-                    Line Items {items.length > 0 && `(${items.length})`}
-                  </button>
-                  {items.length > 0 && (
-                    <small className="text-muted">
-                      Total: ${items.reduce((sum, i) => sum + i.amount, 0).toFixed(2)}
-                    </small>
-                  )}
-                </div>
-                {showItems && (
-                  <div className="border rounded p-2 bg-light">
-                    <ExpenseItemForm
-                      categories={categories || []}
-                      onAddItem={(item) => setItems([...items, item])}
-                      disabled={isSubmitting || categoriesLoading}
-                      defaultCategoryId={selectedCategoryId}
-                      defaultSubcategoryId={watch('subcategoryId') || undefined}
-                      expenseAmount={watch('amount')}
-                      currentItemsTotal={items.reduce((sum, i) => sum + i.amount, 0)}
-                    />
-                    <ExpenseItemList
-                      items={items}
-                      categories={categories || []}
-                      onRemoveItem={(index) => setItems(items.filter((_, i) => i !== index))}
-                      disabled={isSubmitting}
-                    />
-                  </div>
-                )}
+          <div className="field span-all">
+            <label className="field__label">
+              Tags <span className="text-over">*</span>
+            </label>
+            <TagSelector
+              tags={tags}
+              selectedTagIds={selectedTagIds}
+              onChange={setSelectedTagIds}
+              onCreateTag={async (name) => {
+                try {
+                  const newTag = await createTag.mutateAsync({ name });
+                  setSelectedTagIds([...selectedTagIds, newTag.id]);
+                } catch {
+                  // Error handled by mutation
+                }
+              }}
+              placeholder="Add tags..."
+              disabled={isSubmitting}
+              isLoading={tagsLoading || createTag.isPending}
+            />
+            {tagsMissing && selectedTagIds.length === 0 && (
+              <div className="field__error" role="alert">
+                At least one tag is required
               </div>
             )}
+          </div>
 
-            {/* Line Items Section - Edit mode uses ExpenseItemsManager with API integration */}
-            {isEditMode && expense && (
-              <div className="col-12">
-                <button
-                  type="button"
-                  className="btn btn-link p-0 text-decoration-none d-flex align-items-center"
-                  onClick={() => setShowLineItemsPanel(!showLineItemsPanel)}
-                  aria-expanded={showLineItemsPanel}
-                  aria-controls="lineItemsPanel"
-                >
-                  <i className={`bi bi-chevron-${showLineItemsPanel ? 'down' : 'right'} me-1`}></i>
-                  <span className="fw-semibold">Line Items</span>
-                </button>
-                {showLineItemsPanel && (
-                  <div id="lineItemsPanel" className="mt-2">
-                    <ExpenseItemsManager
-                      expenseId={expense.id}
-                      expenseAmount={expense.amount}
-                      categories={categories || []}
-                      defaultCategoryId={selectedCategoryId}
-                      defaultSubcategoryId={watch('subcategoryId') || undefined}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {!isEditMode && (
-              <>
-                <div className="col-12">
-                  <div className="form-check">
+          {/* Tax Applicability Section */}
+          <div className="field span-all">
+            <div className="section">
+              <label className="field__label">Tax Settings</label>
+              <div className="checks">
+                <div className="field">
+                  <div className="check">
                     <input
                       type="checkbox"
-                      className="form-check-input"
-                      id="recurring"
-                      checked={isRecurring}
-                      onChange={(e) => setIsRecurring(e.target.checked)}
+                      id="gstApplicable"
+                      aria-label="Apply GST (5%)"
+                      {...register('gstApplicable')}
                     />
-                    <label className="form-check-label" htmlFor="recurring">
-                      Recurring
+                    <label htmlFor="gstApplicable">
+                      Apply GST <span className="text-subtle">(5%)</span>
                     </label>
                   </div>
                 </div>
-
-                {isRecurring && (
-                  <>
-                    <div className="col-md-6">
-                      <label htmlFor="recurrenceFrequency" className="form-label small mb-1">
-                        Frequency <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className={`form-select ${errors.recurrenceFrequency ? 'is-invalid' : ''}`}
-                        id="recurrenceFrequency"
-                        aria-label="Recurrence frequency"
-                        {...register('recurrenceFrequency', {
-                          required: isRecurring ? 'Frequency is required' : false,
-                        })}
-                      >
-                        <option value="">Select frequency</option>
-                        <option value="weekly">Weekly</option>
-                        <option value="biweekly">Bi-weekly</option>
-                        <option value="monthly">Monthly</option>
-                        <option value="quarterly">Quarterly</option>
-                        <option value="yearly">Yearly</option>
-                      </select>
-                      {errors.recurrenceFrequency && (
-                        <div className="invalid-feedback">{errors.recurrenceFrequency.message}</div>
-                      )}
-                    </div>
-
-                    <div className="col-md-6">
-                      <label htmlFor="numberOfRecurrences" className="form-label small mb-1">
-                        Number of Recurrences <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="number"
-                        className={`form-control ${errors.numberOfRecurrences ? 'is-invalid' : ''}`}
-                        id="numberOfRecurrences"
-                        placeholder="e.g., 12"
-                        min="1"
-                        max="365"
-                        aria-label="Number of recurrences"
-                        {...register('numberOfRecurrences', {
-                          required: isRecurring ? 'Number of recurrences is required' : false,
-                          min: { value: 1, message: 'Must be at least 1' },
-                          max: { value: 365, message: 'Cannot exceed 365' },
-                          valueAsNumber: true,
-                        })}
-                      />
-                      {errors.numberOfRecurrences && (
-                        <div className="invalid-feedback">{errors.numberOfRecurrences.message}</div>
-                      )}
-                    </div>
-                  </>
-                )}
-              </>
-            )}
-
-            <div className="col-12">
-              <button
-                type="submit"
-                className="btn btn-primary btn-sm"
-                disabled={isSubmitting || categoriesLoading}
-              >
-                {isSubmitting ? (
-                  <>
-                    <span
-                      className="spinner-border spinner-border-sm me-2"
-                      role="status"
-                      aria-hidden="true"
-                    ></span>
-                    {isEditMode ? 'Updating...' : 'Adding...'}
-                  </>
-                ) : (
-                  <>{isEditMode ? 'Update Expense' : 'Add Expense'}</>
-                )}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm ms-2"
-                onClick={handleCancel}
-                disabled={isSubmitting}
-              >
-                {isEditMode ? 'Cancel' : 'Clear'}
-              </button>
+                <div className="field">
+                  <div className="check">
+                    <input
+                      type="checkbox"
+                      id="pstApplicable"
+                      aria-label="Apply PST (7%)"
+                      {...register('pstApplicable')}
+                    />
+                    <label htmlFor="pstApplicable">
+                      Apply PST <span className="text-subtle">(7%)</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+              {/* Tax Summary Display */}
+              {(watchedGstApplicable || watchedPstApplicable) && subtotalForDisplay > 0 && (
+                <dl className="inset tax-summary">
+                  <dt>Subtotal:</dt>
+                  <dd>${subtotalForDisplay.toFixed(2)}</dd>
+                  {watchedGstApplicable && (
+                    <>
+                      <dt>GST (5%):</dt>
+                      <dd>${gstAmountForDisplay.toFixed(2)}</dd>
+                    </>
+                  )}
+                  {watchedPstApplicable && (
+                    <>
+                      <dt>PST (7%):</dt>
+                      <dd>${pstAmountForDisplay.toFixed(2)}</dd>
+                    </>
+                  )}
+                  <dt className="strong">Total with Tax:</dt>
+                  <dd className="strong">${totalWithTaxForDisplay.toFixed(2)}</dd>
+                </dl>
+              )}
             </div>
           </div>
-        </form>
 
-        {/* Attachments Section - Collapsible, always collapsed by default */}
-        <div className="mt-3 pt-3 border-top">
-          <button
-            type="button"
-            className="btn btn-link p-0 text-decoration-none d-flex align-items-center mb-2"
-            onClick={() => setShowAttachmentsPanel(!showAttachmentsPanel)}
-            aria-expanded={showAttachmentsPanel}
-            aria-controls="attachmentsPanel"
-          >
-            <i className={`bi bi-chevron-${showAttachmentsPanel ? 'down' : 'right'} me-1`}></i>
-            <span className="fw-semibold">Attachments</span>
-            {attachments.length > 0 && (
-              <span className="badge bg-secondary ms-2">{attachments.length}</span>
-            )}
-          </button>
-
-          {showAttachmentsPanel && (
-            <div id="attachmentsPanel">
-              <div className="mb-2" aria-live="polite">
-                {driveConnected ? (
-                  <div className="d-flex align-items-center gap-2">
-                    <span className="badge bg-success" title="Google Drive is connected">
-                      Drive Connected
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-outline-danger btn-sm"
-                      onClick={() => revokeDrive()}
-                      disabled={driveConnecting}
-                    >
-                      Disconnect
-                    </button>
-                  </div>
-                ) : (
-                  <div className="d-flex align-items-center gap-2">
-                    <span className="badge bg-secondary" title="Google Drive not connected">
-                      Drive Not Connected
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-outline-primary btn-sm"
-                      onClick={() => beginDriveConnect()}
-                      disabled={driveConnecting}
-                    >
-                      {driveConnecting ? 'Connecting...' : 'Connect Google Drive'}
-                    </button>
-                    {driveError && (
-                      <small className="text-danger" role="alert">
-                        {driveError}
-                      </small>
-                    )}
-                  </div>
+          {/* Line Items Section - For new expenses: inline form, for edit mode: manager component */}
+          {!isEditMode && (
+            <div className="field span-all">
+              <HStack justify="between" vAlign="center" gap={2}>
+                <button
+                  type="button"
+                  className="disclosure"
+                  aria-expanded={showItems}
+                  onClick={() => setShowItems(!showItems)}
+                >
+                  <i
+                    className={`bi bi-${showItems ? 'chevron-down' : 'chevron-right'}`}
+                    aria-hidden="true"
+                  />
+                  Line Items {items.length > 0 && `(${items.length})`}
+                </button>
+                {items.length > 0 && (
+                  <small className="text-subtle">
+                    Total: ${items.reduce((sum, i) => sum + i.amount, 0).toFixed(2)}
+                  </small>
                 )}
-              </div>
-              {!savedExpenseId && (
-                <div className="alert alert-info py-2 mb-2" role="alert">
-                  <small>Save the expense first to enable attachments.</small>
-                </div>
+              </HStack>
+              {showItems && (
+                <VStack gap={2}>
+                  <ExpenseItemForm
+                    categories={categories || []}
+                    onAddItem={(item) => setItems([...items, item])}
+                    disabled={isSubmitting || categoriesLoading}
+                    defaultCategoryId={selectedCategoryId}
+                    defaultSubcategoryId={watch('subcategoryId') || undefined}
+                    expenseAmount={watch('amount')}
+                    currentItemsTotal={items.reduce((sum, i) => sum + i.amount, 0)}
+                  />
+                  <ExpenseItemList
+                    items={items}
+                    categories={categories || []}
+                    onRemoveItem={(index) => setItems(items.filter((_, i) => i !== index))}
+                    disabled={isSubmitting}
+                  />
+                </VStack>
               )}
-              <UploadWidget
-                recordType="expense"
-                recordId={savedExpenseId || undefined}
-                getOrCreateRecordId={async () => {
-                  // Attempt to create the expense if not yet saved using current form values
-                  const values = getValues();
-                  if (
-                    !savedExpenseId &&
-                    (!values.amount ||
-                      !values.date ||
-                      !values.categoryId ||
-                      !values.subcategoryId ||
-                      !values.description?.trim() ||
-                      selectedTagIds.length === 0)
-                  ) {
-                    throw new Error('Fill in all required fields before adding attachments');
-                  }
-                  if (!savedExpenseId) {
-                    const submitData = {
-                      ...values,
-                      recurring: isRecurring,
-                      recurrenceFrequency: isRecurring ? values.recurrenceFrequency : undefined,
-                      numberOfRecurrences: isRecurring ? values.numberOfRecurrences : undefined,
-                      tagIds: selectedTagIds,
-                    } as CreateExpenseInput;
-                    const result = await createExpense.mutateAsync(submitData);
-                    setSavedExpenseId(result.id);
-                    // Newly created -> fetch attachments (will be empty but sets baseline)
-                    void fetchAttachments();
-                    return result.id;
-                  }
-                  return savedExpenseId;
-                }}
-                onUploadComplete={() => {
-                  // Refresh list after successful uploads
-                  void fetchAttachments();
-                }}
-              />
-              {savedExpenseId && (
-                <div className="mt-3">
-                  {attachmentsLoading && (
-                    <div role="status" className="small text-muted">
-                      <span className="spinner-border spinner-border-sm me-1" /> Loading
-                      attachments...
-                    </div>
-                  )}
-                  {attachmentsError && (
-                    <div className="alert alert-danger py-2" role="alert">
-                      {attachmentsError}
-                    </div>
-                  )}
-                  {!attachmentsLoading && !attachmentsError && (
-                    <AttachmentList
-                      attachments={attachments}
-                      onRefresh={() => fetchAttachments()}
-                      showActions
-                    />
-                  )}
+            </div>
+          )}
+
+          {/* Line Items Section - Edit mode uses ExpenseItemsManager with API integration */}
+          {isEditMode && expense && (
+            <div className="field span-all">
+              <button
+                type="button"
+                className="disclosure"
+                onClick={() => setShowLineItemsPanel(!showLineItemsPanel)}
+                aria-expanded={showLineItemsPanel}
+                aria-controls="lineItemsPanel"
+              >
+                <i
+                  className={`bi bi-chevron-${showLineItemsPanel ? 'down' : 'right'}`}
+                  aria-hidden="true"
+                />
+                <span className="strong">Line Items</span>
+              </button>
+              {showLineItemsPanel && (
+                <div id="lineItemsPanel">
+                  <ExpenseItemsManager
+                    expenseId={expense.id}
+                    expenseAmount={expense.amount}
+                    categories={categories || []}
+                    defaultCategoryId={selectedCategoryId}
+                    defaultSubcategoryId={watch('subcategoryId') || undefined}
+                  />
                 </div>
               )}
             </div>
           )}
+
+          {!isEditMode && (
+            <>
+              <div className="field span-all">
+                <div className="check">
+                  <input
+                    type="checkbox"
+
+                    id="recurring"
+                    checked={isRecurring}
+                    onChange={(e) => setIsRecurring(e.target.checked)}
+                  />
+                  <label htmlFor="recurring">Recurring</label>
+                </div>
+              </div>
+
+              {isRecurring && (
+                <>
+                  <div className="field">
+                    <label htmlFor="recurrenceFrequency" className="field__label">
+                      Frequency <span className="text-over">*</span>
+                    </label>
+                    <select
+                      className="field__control"
+                      id="recurrenceFrequency"
+                      aria-label="Recurrence frequency"
+                      {...register('recurrenceFrequency', {
+                        required: isRecurring ? 'Frequency is required' : false,
+                      })}
+                    >
+                      <option value="">Select frequency</option>
+                      <option value="weekly">Weekly</option>
+                      <option value="biweekly">Bi-weekly</option>
+                      <option value="monthly">Monthly</option>
+                      <option value="quarterly">Quarterly</option>
+                      <option value="yearly">Yearly</option>
+                    </select>
+                    {errors.recurrenceFrequency && (
+                      <div className="field__error">{errors.recurrenceFrequency.message}</div>
+                    )}
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="numberOfRecurrences" className="field__label">
+                      Number of Recurrences <span className="text-over">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      className="field__control"
+                      id="numberOfRecurrences"
+                      placeholder="e.g., 12"
+                      min="1"
+                      max="365"
+                      aria-label="Number of recurrences"
+                      {...register('numberOfRecurrences', {
+                        required: isRecurring ? 'Number of recurrences is required' : false,
+                        min: { value: 1, message: 'Must be at least 1' },
+                        max: { value: 365, message: 'Cannot exceed 365' },
+                        valueAsNumber: true,
+                      })}
+                    />
+                    {errors.numberOfRecurrences && (
+                      <div className="field__error">{errors.numberOfRecurrences.message}</div>
+                    )}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+
+          <div className="field span-all">
+            <HStack gap={2} wrap="wrap">
+              <Button
+                type="submit"
+                variant="primary"
+                isLoading={isSubmitting}
+                isDisabled={isSubmitting || categoriesLoading}
+                label={
+                  isSubmitting
+                    ? isEditMode
+                      ? 'Updating...'
+                      : 'Adding...'
+                    : isEditMode
+                      ? 'Update Expense'
+                      : 'Add Expense'
+                }
+              />
+              <Button
+                variant="secondary"
+                label={isEditMode ? 'Cancel' : 'Clear'}
+                isDisabled={isSubmitting}
+                onClick={handleCancel}
+              />
+            </HStack>
+          </div>
         </div>
+      </form>
+
+      {/* Attachments Section - Collapsible, always collapsed by default */}
+      <div className="section">
+        <button
+          type="button"
+          className="disclosure"
+          onClick={() => setShowAttachmentsPanel(!showAttachmentsPanel)}
+          aria-expanded={showAttachmentsPanel}
+          aria-controls="attachmentsPanel"
+        >
+          <i
+            className={`bi bi-chevron-${showAttachmentsPanel ? 'down' : 'right'}`}
+            aria-hidden="true"
+          />
+          <span className="strong">Attachments</span>
+          {attachments.length > 0 && <Badge label={String(attachments.length)} />}
+        </button>
+
+        {showAttachmentsPanel && (
+          <div id="attachmentsPanel">
+            <div aria-live="polite">
+              {driveConnected ? (
+                <HStack gap={2} vAlign="center">
+                  <Badge variant="success" label="Drive Connected" />
+                  <Button
+                    label="Disconnect"
+                    variant="secondary"
+                    size="sm"
+                    isDisabled={driveConnecting}
+                    onClick={() => revokeDrive()}
+                  />
+                </HStack>
+              ) : (
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  <Badge label="Drive Not Connected" />
+                  <Button
+                    label={driveConnecting ? 'Connecting...' : 'Connect Google Drive'}
+                    variant="secondary"
+                    size="sm"
+                    isDisabled={driveConnecting}
+                    onClick={() => beginDriveConnect()}
+                  />
+                  {driveError && (
+                    <small className="text-over" role="alert">
+                      {driveError}
+                    </small>
+                  )}
+                </HStack>
+              )}
+            </div>
+            {!savedExpenseId && (
+              <Banner status="info" title="Save the expense first to enable attachments." />
+            )}
+            <UploadWidget
+              recordType="expense"
+              recordId={savedExpenseId || undefined}
+              getOrCreateRecordId={async () => {
+                // Attempt to create the expense if not yet saved using current form values
+                const values = getValues();
+                if (
+                  !savedExpenseId &&
+                  (!values.amount ||
+                    !values.date ||
+                    !values.categoryId ||
+                    !values.subcategoryId ||
+                    !values.description?.trim() ||
+                    selectedTagIds.length === 0)
+                ) {
+                  throw new Error('Fill in all required fields before adding attachments');
+                }
+                if (!savedExpenseId) {
+                  const submitData = {
+                    ...values,
+                    recurring: isRecurring,
+                    recurrenceFrequency: isRecurring ? values.recurrenceFrequency : undefined,
+                    numberOfRecurrences: isRecurring ? values.numberOfRecurrences : undefined,
+                    tagIds: selectedTagIds,
+                  } as CreateExpenseInput;
+                  const result = await createExpense.mutateAsync(submitData);
+                  setSavedExpenseId(result.id);
+                  // Newly created -> fetch attachments (will be empty but sets baseline)
+                  void fetchAttachments();
+                  return result.id;
+                }
+                return savedExpenseId;
+              }}
+              onUploadComplete={() => {
+                // Refresh list after successful uploads
+                void fetchAttachments();
+              }}
+            />
+            {savedExpenseId && (
+              <VStack gap={2}>
+                {attachmentsLoading && <Spinner size="sm" label="Loading attachments..." />}
+                {attachmentsError && (
+                  <Banner role="alert" status="error" title={attachmentsError} />
+                )}
+                {!attachmentsLoading && !attachmentsError && (
+                  <AttachmentList
+                    attachments={attachments}
+                    onRefresh={() => fetchAttachments()}
+                    showActions
+                  />
+                )}
+              </VStack>
+            )}
+          </div>
+        )}
       </div>
-    </div>
+    </VStack>
   );
 }

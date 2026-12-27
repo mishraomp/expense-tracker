@@ -1,3 +1,15 @@
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { Grid } from '@astryxdesign/core/Grid';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Spinner } from '@astryxdesign/core/Spinner';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { AppDialog } from '@/components/ui/AppDialog';
+import { ColorSwatches } from '@/components/ui/ColorSwatches';
 import { useState } from 'react';
 import { useTags, useCreateTag, useUpdateTag, useDeleteTag } from '../api/tagApi';
 import { TagBadge } from '@/components/tags';
@@ -79,6 +91,9 @@ export default function TagList() {
     }
   };
 
+  const editingTag = tags.find((tag) => tag.id === editingTagId);
+  const deletingTag = tags.find((tag) => tag.id === deleteConfirm);
+
   const startEdit = (tag: Tag) => {
     setEditingTagId(tag.id);
     setFormData({ name: tag.name, colorCode: tag.colorCode || COLOR_PALETTE[0] });
@@ -98,384 +113,114 @@ export default function TagList() {
     setFormData({ name: '', colorCode: randomColor });
   };
 
-  const renderMobileTagList = () => (
-    <div className="tag-mobile-list d-lg-none">
-      {tags.map((tag) => {
-        const isEditing = editingTagId === tag.id;
-        const isDeleting = deleteConfirm === tag.id;
-
-        return (
-          <article className="tag-mobile-row" key={tag.id}>
-            {isEditing ? (
-              <div className="row g-2">
-                <div className="col-12">
-                  <label className="form-label small mb-1" htmlFor={`mobile-tag-name-${tag.id}`}>
-                    Name
-                  </label>
-                  <input
-                    type="text"
-                    id={`mobile-tag-name-${tag.id}`}
-                    className="form-control form-control-sm"
-                    value={formData.name}
-                    onChange={(event) => setFormData({ ...formData, name: event.target.value })}
-                    autoFocus
-                  />
-                </div>
-                <div className="col-12">
-                  <span className="form-label small mb-1 d-block">Color</span>
-                  <div className="d-flex flex-wrap gap-1 align-items-center">
-                    {COLOR_PALETTE.map((color) => (
-                      <button
-                        key={color}
-                        type="button"
-                        className={`btn p-0 border-2 tag-mobile-color-swatch ${formData.colorCode === color ? 'border-dark' : 'border-light'}`}
-                        style={{ backgroundColor: color }}
-                        onClick={() => setFormData({ ...formData, colorCode: color })}
-                        title={color}
-                        aria-label={`Select color ${color}`}
-                      />
-                    ))}
-                    <label className="visually-hidden" htmlFor={`mobile-tag-color-${tag.id}`}>
-                      Custom color
-                    </label>
-                    <input
-                      type="color"
-                      id={`mobile-tag-color-${tag.id}`}
-                      className="form-control form-control-color p-0 tag-mobile-color-swatch"
-                      value={formData.colorCode}
-                      onChange={(event) =>
-                        setFormData({ ...formData, colorCode: event.target.value })
-                      }
-                    />
-                  </div>
-                </div>
-                <div className="col-12 d-flex gap-2">
-                  <button
-                    className="btn btn-success btn-sm"
-                    onClick={() => handleUpdate(tag.id)}
-                    disabled={!formData.name.trim() || updateTag.isPending}
-                  >
-                    {updateTag.isPending ? 'Saving...' : 'Save'}
-                  </button>
-                  <button className="btn btn-secondary btn-sm" onClick={resetForm}>
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="d-flex flex-wrap align-items-center gap-2">
-                <div className="d-flex align-items-center gap-2">
-                  <TagBadge tag={tag} size="md" />
-                  <span
-                    className="tag-mobile-row__swatch rounded"
-                    style={{ backgroundColor: tag.colorCode || '#6c757d' }}
-                    title={tag.colorCode || '#6c757d'}
-                  />
-                </div>
-                <div className="d-flex flex-wrap gap-2 ms-auto">
-                  {isDeleting ? (
-                    <>
-                      <span className="text-danger small">Delete?</span>
-                      <button
-                        className="btn btn-danger btn-sm"
-                        onClick={() => handleDelete(tag.id)}
-                        disabled={deleteTag.isPending}
-                      >
-                        {deleteTag.isPending ? '...' : 'Yes'}
-                      </button>
-                      <button
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => setDeleteConfirm(null)}
-                      >
-                        No
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-outline-primary btn-sm"
-                        onClick={() => startEdit(tag)}
-                        title="Edit tag"
-                        aria-label={`Edit tag ${tag.name}`}
-                      >
-                        <i className="bi bi-pencil" aria-hidden="true"></i>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-outline-danger btn-sm"
-                        onClick={() => setDeleteConfirm(tag.id)}
-                        title="Delete tag"
-                        aria-label={`Delete tag ${tag.name}`}
-                      >
-                        <i className="bi bi-trash" aria-hidden="true"></i>
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-          </article>
-        );
-      })}
-    </div>
-  );
-
-  if (isLoading) {
-    return (
-      <div className="card">
-        <div className="card-body text-center py-5">
-          <div className="spinner-border text-primary" role="status">
-            <span className="visually-hidden">Loading tags...</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <Spinner label="Loading tags..." />;
 
   if (error) {
-    return (
-      <div className="card">
-        <div className="card-body">
-          <div className="alert alert-danger" role="alert">
-            Failed to load tags: {(error as Error).message}
-          </div>
-        </div>
-      </div>
-    );
+    return <Banner status="error" title={`Failed to load tags: ${(error as Error).message}`} />;
   }
 
-  return (
-    <div className="card">
-      <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span>Your Tags ({tags.length})</span>
-        {!isCreating && (
-          <button className="btn btn-primary btn-sm" onClick={startCreate}>
-            <i className="bi bi-plus me-1"></i> New Tag
-          </button>
-        )}
-      </div>
-      <div className="card-body">
-        {/* Create form */}
-        {isCreating && (
-          <div className="card mb-3 border-primary">
-            <div className="card-body">
-              <h6 className="card-title">Create New Tag</h6>
-              <div className="row g-2 align-items-end">
-                <div className="col-md-4">
-                  <label className="form-label small" htmlFor="tagName">
-                    Name
-                  </label>
-                  <input
-                    type="text"
-                    id="tagName"
-                    className="form-control form-control-sm"
-                    placeholder="Tag name"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    autoFocus
-                  />
-                </div>
-                <div className="col-md-4">
-                  <label className="form-label small" htmlFor="tagColor">
-                    Color
-                  </label>
-                  <div className="d-flex gap-1 flex-wrap">
-                    {COLOR_PALETTE.map((color) => (
-                      <button
-                        key={color}
-                        type="button"
-                        className={`btn btn-sm p-0 border-2 ${formData.colorCode === color ? 'border-dark' : 'border-light'}`}
-                        style={{
-                          width: '1.5rem',
-                          height: '1.5rem',
-                          backgroundColor: color,
-                          borderRadius: '0.25rem',
-                        }}
-                        onClick={() => setFormData({ ...formData, colorCode: color })}
-                        title={color}
-                        aria-label={`Select color ${color}`}
-                      />
-                    ))}
-                    <input
-                      type="color"
-                      id="tagColor"
-                      className="form-control form-control-color p-0"
-                      style={{ width: '1.5rem', height: '1.5rem' }}
-                      value={formData.colorCode}
-                      onChange={(e) => setFormData({ ...formData, colorCode: e.target.value })}
-                      title="Custom color"
-                    />
-                  </div>
-                </div>
-                <div className="col-md-2">
-                  <label className="form-label small">Preview</label>
-                  <div>
-                    <TagBadge
-                      tag={{
-                        id: 'preview',
-                        name: formData.name || 'Tag',
-                        colorCode: formData.colorCode,
-                      }}
-                      size="md"
-                    />
-                  </div>
-                </div>
-                <div className="col-md-2">
-                  <div className="d-flex gap-1">
-                    <button
-                      className="btn btn-success btn-sm"
-                      onClick={handleCreate}
-                      disabled={!formData.name.trim() || createTag.isPending}
-                    >
-                      {createTag.isPending ? 'Saving...' : 'Create'}
-                    </button>
-                    <button className="btn btn-secondary btn-sm" onClick={resetForm}>
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+  const isSaving = createTag.isPending || updateTag.isPending;
+  const save = () => (editingTag ? handleUpdate(editingTag.id) : handleCreate());
 
-        {/* Tags list */}
-        {tags.length === 0 && !isCreating ? (
-          <div className="text-center text-muted py-4">
-            <i className="bi bi-tag fs-1 mb-2 d-block"></i>
-            <p>No tags yet. Create your first tag to start organizing expenses.</p>
-          </div>
-        ) : (
-          <>
-            {renderMobileTagList()}
-            <div className="table-responsive d-none d-lg-block">
-              <table className="table table-hover mb-0">
-                <thead>
-                  <tr>
-                    <th>Tag</th>
-                    <th>Color</th>
-                    <th className="text-end">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tags.map((tag) => (
-                    <tr key={tag.id}>
-                      {editingTagId === tag.id ? (
-                        <>
-                          <td>
-                            <input
-                              type="text"
-                              className="form-control form-control-sm"
-                              value={formData.name}
-                              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                              autoFocus
-                            />
-                          </td>
-                          <td>
-                            <div className="d-flex gap-1 flex-wrap align-items-center">
-                              {COLOR_PALETTE.map((color) => (
-                                <button
-                                  key={color}
-                                  type="button"
-                                  className={`btn btn-sm p-0 border-2 ${formData.colorCode === color ? 'border-dark' : 'border-light'}`}
-                                  style={{
-                                    width: '1.25rem',
-                                    height: '1.25rem',
-                                    backgroundColor: color,
-                                    borderRadius: '0.25rem',
-                                  }}
-                                  onClick={() => setFormData({ ...formData, colorCode: color })}
-                                  title={color}
-                                />
-                              ))}
-                              <input
-                                type="color"
-                                className="form-control form-control-color p-0"
-                                style={{ width: '1.25rem', height: '1.25rem' }}
-                                value={formData.colorCode}
-                                onChange={(e) =>
-                                  setFormData({ ...formData, colorCode: e.target.value })
-                                }
-                              />
-                            </div>
-                          </td>
-                          <td className="text-end">
-                            <button
-                              className="btn btn-success btn-sm me-1"
-                              onClick={() => handleUpdate(tag.id)}
-                              disabled={!formData.name.trim() || updateTag.isPending}
-                            >
-                              {updateTag.isPending ? 'Saving...' : 'Save'}
-                            </button>
-                            <button className="btn btn-secondary btn-sm" onClick={resetForm}>
-                              Cancel
-                            </button>
-                          </td>
-                        </>
-                      ) : (
-                        <>
-                          <td>
-                            <TagBadge tag={tag} size="md" />
-                          </td>
-                          <td>
-                            <span
-                              className="d-inline-block rounded"
-                              style={{
-                                width: '1.25rem',
-                                height: '1.25rem',
-                                backgroundColor: tag.colorCode || '#6c757d',
-                              }}
-                              title={tag.colorCode || '#6c757d'}
-                            ></span>
-                          </td>
-                          <td className="text-end">
-                            {deleteConfirm === tag.id ? (
-                              <>
-                                <span className="text-danger me-2 small">Delete?</span>
-                                <button
-                                  className="btn btn-danger btn-sm me-1"
-                                  onClick={() => handleDelete(tag.id)}
-                                  disabled={deleteTag.isPending}
-                                >
-                                  {deleteTag.isPending ? '...' : 'Yes'}
-                                </button>
-                                <button
-                                  className="btn btn-secondary btn-sm"
-                                  onClick={() => setDeleteConfirm(null)}
-                                >
-                                  No
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <button
-                                  className="btn btn-outline-primary btn-sm me-1"
-                                  onClick={() => startEdit(tag)}
-                                  title="Edit tag"
-                                >
-                                  <i className="bi bi-pencil"></i>
-                                </button>
-                                <button
-                                  className="btn btn-outline-danger btn-sm"
-                                  onClick={() => setDeleteConfirm(tag.id)}
-                                  title="Delete tag"
-                                >
-                                  <i className="bi bi-trash"></i>
-                                </button>
-                              </>
-                            )}
-                          </td>
-                        </>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+  return (
+    <VStack gap={4}>
+      <HStack justify="between" vAlign="center" wrap="wrap" gap={2}>
+        <Heading level={2}>Your Tags ({tags.length})</Heading>
+        <Button label="New Tag" variant="primary" onClick={startCreate} />
+      </HStack>
+
+      {tags.length === 0 ? (
+        <EmptyState
+          title="No tags yet"
+          description="Create your first tag to start organizing expenses."
+        />
+      ) : (
+        <Grid columns={{ minWidth: 220 }} gap={3}>
+          {tags.map((tag) => (
+            <Card key={tag.id}>
+              <HStack justify="between" vAlign="center" gap={2}>
+                <TagBadge tag={tag} size="md" />
+                <HStack gap={1}>
+                  <Button
+                    label={`Edit tag ${tag.name}`}
+                    tooltip="Edit tag"
+                    variant="ghost"
+                    size="sm"
+                    isIconOnly
+                    icon={<i className="bi bi-pencil" aria-hidden="true" />}
+                    onClick={() => startEdit(tag)}
+                  />
+                  <Button
+                    label={`Delete tag ${tag.name}`}
+                    tooltip="Delete tag"
+                    variant="ghost"
+                    size="sm"
+                    isIconOnly
+                    icon={<i className="bi bi-trash" aria-hidden="true" />}
+                    onClick={() => setDeleteConfirm(tag.id)}
+                  />
+                </HStack>
+              </HStack>
+            </Card>
+          ))}
+        </Grid>
+      )}
+
+      <AppDialog
+        isOpen={isCreating || !!editingTag}
+        onClose={resetForm}
+        title={editingTag ? 'Edit Tag' : 'Create New Tag'}
+        width="28rem"
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <VStack gap={4}>
+            <TextInput
+              label="Name"
+              placeholder="Tag name"
+              hasAutoFocus
+              value={formData.name}
+              onChange={(name) => setFormData({ ...formData, name })}
+            />
+            <ColorSwatches
+              label="Color"
+              value={formData.colorCode}
+              colors={COLOR_PALETTE}
+              onChange={(colorCode) => setFormData({ ...formData, colorCode })}
+            />
+            <HStack justify="between" vAlign="center" wrap="wrap" gap={2}>
+              <TagBadge
+                tag={{ id: 'preview', name: formData.name || 'Tag', colorCode: formData.colorCode }}
+                size="md"
+              />
+              <HStack gap={2}>
+                <Button label="Cancel" variant="secondary" onClick={resetForm} />
+                <Button
+                  label={isSaving ? 'Saving...' : editingTag ? 'Save' : 'Create'}
+                  type="submit"
+                  variant="primary"
+                  isDisabled={!formData.name.trim() || isSaving}
+                />
+              </HStack>
+            </HStack>
+          </VStack>
+        </form>
+      </AppDialog>
+
+      <AlertDialog
+        isOpen={!!deletingTag}
+        onOpenChange={(open) => !open && setDeleteConfirm(null)}
+        title="Delete tag?"
+        description={`Delete the tag "${deletingTag?.name ?? ''}"?`}
+        actionLabel="Delete"
+        actionVariant="destructive"
+        isActionLoading={deleteTag.isPending}
+        onAction={() => deletingTag && handleDelete(deletingTag.id)}
+      />
+    </VStack>
   );
 }

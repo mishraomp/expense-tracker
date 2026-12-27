@@ -26,13 +26,37 @@ npm run dev
 
 E2E tests use [Playwright](https://playwright.dev/) and live in `frontend/e2e/`.
 
+> **Do not run these tests against your own data.** They create and delete expenses, and add an `e2e` tag and an `E2E Subcategory` for the signed-in user. Use a throwaway database and a test user.
+
 ### Prerequisites
 
-1. **API running** — from project root:
+All commands are for PowerShell, from the project root unless noted.
+
+1. **Start a throwaway database** and apply the schema:
    ```powershell
-   podman compose up -d postgres flyway api
+   podman run -d --rm --name expense-e2e-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=expense_e2e -p 127.0.0.1:55433:5432 postgres:19
+   Start-Sleep 10
+   podman exec expense-e2e-db psql -U postgres -d expense_e2e -c 'CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\"'
+   podman run --rm --network container:expense-e2e-db -v "${PWD}/backend-rust/migrations:/flyway/sql:ro" flyway/flyway:11-alpine "-url=jdbc:postgresql://localhost:5432/expense_e2e" "-user=postgres" "-password=postgres" migrate
    ```
-2. **Test user** — add one with `create-user` (see `backend-rust/README.md`), then set the variables below.
+2. **Build the web app and the API:**
+   ```powershell
+   npm --prefix frontend run build
+   cargo build --manifest-path backend-rust/Cargo.toml
+   ```
+3. **In a second terminal, set up and start a test API.** It runs from the temp folder on purpose: the program reads `.env` from the current folder or its parents, and yours could point it at your real database.
+   ```powershell
+   $repo = $PWD.Path
+   $env:POSTGRES_HOST = "127.0.0.1"; $env:POSTGRES_PORT = "55433"; $env:POSTGRES_USER = "postgres"
+   $env:POSTGRES_PASSWORD = "postgres"; $env:POSTGRES_DATABASE = "expense_e2e"
+   $env:NODE_ENV = "production"; $env:PORT = "3199"; $env:FRONTEND_PATH = "$repo/frontend/dist"
+   Remove-Item Env:PGBOUNCER_URL -ErrorAction SilentlyContinue
+   Set-Location $env:TEMP
+   "e2e-local-password-123" | & "$repo/backend-rust/target/debug/expense-tracker-api.exe" create-user e2e@example.com
+   & "$repo/backend-rust/target/debug/expense-tracker-api.exe"
+   ```
+
+When you are done, stop the API with Ctrl+C and remove the database with `podman stop expense-e2e-db`.
 
 ### Install Browsers
 
@@ -57,15 +81,16 @@ npm run e2e:ci
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `E2E_BASE_URL` | `http://localhost:3000` | Backend URL |
+| `E2E_BASE_URL` | `http://localhost:3000` | App under test. Set it to `http://localhost:3199` for the test API above |
 | `E2E_USERNAME` | none | Email of the test user (`create-user` in `backend-rust/README.md`) |
 | `E2E_PASSWORD` | none | Password of the test user |
 
 Example (PowerShell):
 ```powershell
-$env:E2E_USERNAME = "e2etestuser"
-$env:E2E_PASSWORD = "Password"
-npm run e2e:run
+$env:E2E_BASE_URL = "http://localhost:3199"
+$env:E2E_USERNAME = "e2e@example.com"
+$env:E2E_PASSWORD = "e2e-local-password-123"
+npm --prefix frontend run e2e:run
 ```
 
 ### Test Structure
@@ -79,7 +104,8 @@ frontend/e2e/
     │   └── fixtures.ts     # Test data helpers (CRUD)
     ├── login.spec.ts       # P1: Login & navigation
     ├── crud.spec.ts        # P2: Expense CRUD
-    └── attachments.spec.ts # P3: Attachment upload/preview
+    ├── attachments.spec.ts # P3: Choosing files (a real upload needs Google Drive)
+    └── layout.spec.ts      # No sideways scroll, dark mode switch (desktop and phone)
 ```
 
 ### Artifacts

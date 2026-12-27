@@ -1,3 +1,5 @@
+import { Button } from '@astryxdesign/core/Button';
+import { Banner } from '@astryxdesign/core/Banner';
 import { Bar } from 'react-chartjs-2';
 import type { IncomeVsExpenseResponse } from '../types/reports.types';
 import { COLORS, money } from './charts/chartSetup';
@@ -10,9 +12,7 @@ interface IncomeVsExpenseChartProps {
 export const IncomeVsExpenseChart = ({ report, onMonthClick }: IncomeVsExpenseChartProps) => {
   if (report.incomeByMonth.length === 0) {
     return (
-      <div className="alert alert-info" role="alert">
-        No income/expense data available for the selected range.
-      </div>
+      <Banner status="info" title="No income/expense data available for the selected range." />
     );
   }
 
@@ -62,16 +62,15 @@ export const IncomeVsExpenseChart = ({ report, onMonthClick }: IncomeVsExpenseCh
         />
       </div>
       {/* Canvas bars cannot take focus; these buttons are the keyboard path. */}
-      <div className="d-flex flex-wrap gap-1 mt-2" role="group" aria-label="Show a month">
+      <div className="chip-row" role="group" aria-label="Show a month">
         {months.map((month) => (
-          <button
+          <Button
             key={month}
-            type="button"
-            className="btn btn-sm btn-outline-secondary"
+            label={month}
+            size="sm"
+            variant="secondary"
             onClick={() => onMonthClick?.(month)}
-          >
-            {month}
-          </button>
+          />
         ))}
       </div>
     </>

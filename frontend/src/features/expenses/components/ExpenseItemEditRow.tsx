@@ -1,3 +1,6 @@
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { HStack } from '@astryxdesign/core/Stack';
 import { useState } from 'react';
 import type { ExpenseItem } from '../types/expense-item.types';
 import type { Category } from '../types/expense.types';
@@ -89,29 +92,27 @@ export default function ExpenseItemEditRow({
   // Delete confirmation dialog
   if (showDeleteConfirm) {
     return (
-      <tr className="table-warning">
-        <td colSpan={7} className="p-2">
-          <div className="d-flex align-items-center justify-content-between">
-            <span>Delete "{item.name}"?</span>
-            <div className="btn-group btn-group-sm">
-              <button
-                type="button"
-                className="btn btn-danger"
+      <tr>
+        <td colSpan={7}>
+          <HStack justify="between" vAlign="center" gap={2} wrap="wrap">
+            <span role="alert">Delete "{item.name}"?</span>
+            <HStack gap={2}>
+              <Button
+                label={isLoading ? 'Deleting...' : 'Delete'}
+                variant="destructive"
+                size="sm"
+                isDisabled={isLoading}
                 onClick={handleDelete}
-                disabled={isLoading}
-              >
-                {isLoading ? 'Deleting...' : 'Delete'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
+              />
+              <Button
+                label="Cancel"
+                variant="secondary"
+                size="sm"
+                isDisabled={isLoading}
                 onClick={() => setShowDeleteConfirm(false)}
-                disabled={isLoading}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
+              />
+            </HStack>
+          </HStack>
         </td>
       </tr>
     );
@@ -121,35 +122,37 @@ export default function ExpenseItemEditRow({
   if (isEditing) {
     return (
       <tr>
-        <td>
+        <td data-label="Name">
           <input
             type="text"
-            className="form-control form-control-sm"
+            className="field__control"
+            aria-label="Item name"
             value={editName}
             onChange={(e) => setEditName(e.target.value)}
             disabled={isLoading}
           />
         </td>
-        <td>
-          <div className="input-group input-group-sm">
-            <span className="input-group-text">$</span>
+        <td data-label="Amount">
+          <div>
             <input
               type="number"
               step="0.01"
-              className={`form-control ${wouldExceedBudget ? 'is-invalid' : ''}`}
+              className="field__control"
+              aria-label="Item amount"
               value={editAmount}
               onChange={(e) => setEditAmount(e.target.value)}
               disabled={isLoading}
               title={wouldExceedBudget ? `Max: $${remainingBudget.toFixed(2)}` : ''}
             />
             {wouldExceedBudget && (
-              <div className="invalid-feedback">Max: ${remainingBudget.toFixed(2)}</div>
+              <div className="field__error">Max: ${remainingBudget.toFixed(2)}</div>
             )}
           </div>
         </td>
-        <td>
+        <td data-label="Category">
           <select
-            className="form-select form-select-sm"
+            className="field__control"
+            aria-label="Item category"
             value={editCategoryId}
             onChange={(e) => {
               setEditCategoryId(e.target.value);
@@ -165,7 +168,7 @@ export default function ExpenseItemEditRow({
             ))}
           </select>
         </td>
-        <td>
+        <td data-label="Subcategory">
           <SubcategorySelector
             categoryId={editCategoryId || undefined}
             value={editSubcategoryId}
@@ -176,31 +179,31 @@ export default function ExpenseItemEditRow({
             placeholder="Parent"
           />
         </td>
-        <td className="text-center">
-          <div className="d-flex justify-content-center gap-2">
-            <div className="form-check form-check-inline mb-0" title="GST 5%">
+        <td data-label="Taxes" className="center">
+          <div className="checks">
+            <div className="check" title="GST 5%">
               <input
-                className="form-check-input"
                 type="checkbox"
+                aria-label="GST"
                 checked={editGstApplicable}
                 onChange={(e) => setEditGstApplicable(e.target.checked)}
                 disabled={isLoading}
               />
-              <label className="form-check-label small">GST</label>
+              GST
             </div>
-            <div className="form-check form-check-inline mb-0" title="PST 7%">
+            <div className="check" title="PST 7%">
               <input
-                className="form-check-input"
                 type="checkbox"
+                aria-label="PST"
                 checked={editPstApplicable}
                 onChange={(e) => setEditPstApplicable(e.target.checked)}
                 disabled={isLoading}
               />
-              <label className="form-check-label small">PST</label>
+              PST
             </div>
           </div>
         </td>
-        <td className="text-end">
+        <td data-label="Total" className="num">
           <strong>
             $
             {(
@@ -210,27 +213,29 @@ export default function ExpenseItemEditRow({
             ).toFixed(2)}
           </strong>
         </td>
-        <td className="text-end">
-          <div className="btn-group btn-group-sm">
-            <button
-              type="button"
-              className="btn btn-success"
+        <td className="num">
+          <HStack gap={1} justify="end">
+            <Button
+              label="Save"
+              tooltip="Save"
+              size="sm"
+              isIconOnly
+              icon={<i className="bi bi-check" aria-hidden="true" />}
+              variant="primary"
+              isDisabled={isLoading || !editName.trim() || !editAmount || wouldExceedBudget}
               onClick={handleSave}
-              disabled={isLoading || !editName.trim() || !editAmount || wouldExceedBudget}
-              title={wouldExceedBudget ? 'Amount exceeds remaining budget' : 'Save'}
-            >
-              <i className="bi bi-check"></i>
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
+            />
+            <Button
+              label="Cancel"
+              tooltip="Cancel"
+              size="sm"
+              isIconOnly
+              icon={<i className="bi bi-x" aria-hidden="true" />}
+              variant="secondary"
+              isDisabled={isLoading}
               onClick={handleCancel}
-              disabled={isLoading}
-              title="Cancel"
-            >
-              <i className="bi bi-x"></i>
-            </button>
-          </div>
+            />
+          </HStack>
         </td>
       </tr>
     );
@@ -249,32 +254,49 @@ export default function ExpenseItemEditRow({
   // Display mode
   return (
     <tr className="cursor-pointer" onClick={() => setIsEditing(true)} title="Click to edit">
-      <td className="text-truncate cell-truncate-md" title={item.name}>
+      <td data-label="Name" title={item.name}>
         {item.name}
       </td>
-      <td className="text-end">${item.amount.toFixed(2)}</td>
-      <td className="text-truncate cell-truncate-sm">{getCategoryName(item.categoryId)}</td>
-      <td className="text-truncate cell-truncate-sm">{getSubcategoryName(item.subcategoryId)}</td>
-      <td className="text-center small">
-        {item.gstApplicable && <span className="badge bg-secondary me-1">GST</span>}
-        {item.pstApplicable && <span className="badge bg-secondary">PST</span>}
-        {!item.gstApplicable && !item.pstApplicable && <span className="text-muted">-</span>}
+      <td data-label="Amount" className="num">
+        ${item.amount.toFixed(2)}
       </td>
-      <td className="text-end">
+      <td data-label="Category">{getCategoryName(item.categoryId)}</td>
+      <td data-label="Subcategory">{getSubcategoryName(item.subcategoryId)}</td>
+      <td data-label="Taxes" className="center">
+        {item.gstApplicable && <Badge label="GST" />}
+        {item.pstApplicable && <Badge label="PST" />}
+        {!item.gstApplicable && !item.pstApplicable && <span className="text-subtle">-</span>}
+      </td>
+      <td data-label="Total" className="num">
         <strong>${totalWithTax.toFixed(2)}</strong>
       </td>
-      <td className="text-end">
-        <button
-          type="button"
-          className="btn btn-link btn-sm text-danger p-0"
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowDeleteConfirm(true);
-          }}
-          title="Delete item"
-        >
-          <i className="bi bi-trash"></i>
-        </button>
+      <td className="num">
+        <HStack gap={1} justify="end">
+          <Button
+            label={`Edit ${item.name}`}
+            tooltip="Edit item"
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            icon={<i className="bi bi-pencil" aria-hidden="true" />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsEditing(true);
+            }}
+          />
+          <Button
+            label="Delete item"
+            tooltip="Delete item"
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            icon={<i className="bi bi-trash" aria-hidden="true" />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowDeleteConfirm(true);
+            }}
+          />
+        </HStack>
       </td>
     </tr>
   );

@@ -1,3 +1,4 @@
+import { SelectField } from '@/components/ui/Field';
 import { useEffect } from 'react';
 import { useSubcategories } from '../../expenses/api/subcategoryApi';
 
@@ -42,30 +43,21 @@ export default function SubcategorySelector({
 
   if (!categoryId) return null;
 
-  const selectClass = size === 'sm' ? 'form-select form-select-sm' : 'form-select';
-  const showLabel = !hideLabel && label;
-
   return (
-    <div>
-      {showLabel && (
-        <label htmlFor="subcategoryId" className="form-label small mb-1">
-          {label}
-        </label>
-      )}
-      <select
-        id="subcategoryId"
-        className={selectClass}
-        value={value || ''}
-        onChange={(e) => onChange(e.target.value)}
-        disabled={disabled || isLoading}
-      >
-        <option value="">{placeholder}</option>
-        {(subcategories || []).map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name}
-          </option>
-        ))}
-      </select>
-    </div>
+    <SelectField
+      label={label || 'Subcategory'}
+      isLabelHidden={hideLabel || !label}
+      className={size === 'sm' ? 'field--sm' : undefined}
+      value={value || ''}
+      onChange={(e) => onChange(e.target.value)}
+      disabled={disabled || isLoading}
+    >
+      <option value="">{placeholder}</option>
+      {(subcategories || []).map((s) => (
+        <option key={s.id} value={s.id}>
+          {s.name}
+        </option>
+      ))}
+    </SelectField>
   );
 }

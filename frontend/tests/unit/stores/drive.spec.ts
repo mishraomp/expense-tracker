@@ -5,7 +5,7 @@ import * as api from '@/services/api';
 vi.mock('@/services/api', async () => {
   return {
     getDriveAuthorizeUrl: vi.fn(async () => 'https://example.com/oauth'),
-    exchangeDriveCode: vi.fn(async (code: string) => ({ data: { accessToken: 'atk' } })),
+    exchangeDriveCode: vi.fn(async () => ({ data: { accessToken: 'atk' } })),
     // The real API returns booleans (getDriveStatus -> boolean, revokeDriveAccess -> boolean)
     getDriveStatus: vi.fn(async () => true),
     revokeDriveAccess: vi.fn(async () => true),
@@ -61,7 +61,7 @@ describe('useDriveStore', () => {
   it('beginConnect should redirect to authorize url', async () => {
     // Mock location change
     const origLoc = window.location;
-    // @ts-ignore - writable assignment for test
+    // Make location writable for this test
     delete (window as any).location;
     (window as any).location = { href: '' };
     await useDriveStore.getState().beginConnect();

@@ -1,3 +1,5 @@
+import { Spinner } from '@astryxdesign/core/Spinner';
+import { VStack } from '@astryxdesign/core/Stack';
 import { useCallback, useState } from 'react';
 
 interface FileUploadFormProps {
@@ -74,15 +76,13 @@ export function FileUploadForm({ onFileSelect, isUploading }: FileUploadFormProp
   );
 
   return (
-    <div className="w-full max-w-xl mx-auto">
+    <VStack gap={3}>
       <form
         onDragEnter={handleDrag}
         onDragOver={handleDrag}
         onDragLeave={handleDrag}
         onDrop={handleDrop}
-        className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
-          dragActive ? 'border-blue-500 bg-blue-50' : 'border-gray-300 hover:border-gray-400'
-        } ${isUploading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+        className={`dropzone ${dragActive ? 'dropzone--active' : ''}`}
       >
         <input
           type="file"
@@ -90,34 +90,19 @@ export function FileUploadForm({ onFileSelect, isUploading }: FileUploadFormProp
           accept=".csv,.xlsx"
           onChange={handleFileChange}
           disabled={isUploading}
-          className="hidden"
+          className="sr-only"
         />
-        <label htmlFor="file-upload" className="cursor-pointer">
-          <div className="space-y-4">
-            <div className="text-6xl">📁</div>
-            <div className="text-lg font-medium text-gray-700">
-              {selectedFileName || 'Drop your file here or click to browse'}
-            </div>
-            <div className="text-sm text-gray-500">
-              Supports CSV and Excel files (.csv, .xlsx)
-            </div>
-            <div className="text-sm text-gray-400">Maximum file size: 10MB</div>
-          </div>
+        <label htmlFor="file-upload" className="dropzone__label">
+          <i className="bi bi-file-earmark-arrow-up dropzone__icon" aria-hidden="true" />
+          <span className="strong">
+            {selectedFileName || 'Drop your file here or click to browse'}
+          </span>
+          <span className="text-subtle">Supports CSV and Excel files (.csv, .xlsx)</span>
+          <span className="text-subtle">Maximum file size: 10MB</span>
         </label>
       </form>
 
-      {isUploading && (
-        <div className="mt-4 text-center text-blue-600">
-          <div
-            className="animate-spin inline-block w-6 h-6 border-4 border-current border-t-transparent rounded-full"
-            role="status"
-            aria-label="Uploading file"
-          >
-            <span className="sr-only">Uploading...</span>
-          </div>
-          <p className="mt-2">Uploading file...</p>
-        </div>
-      )}
-    </div>
+      {isUploading && <Spinner label="Uploading file..." />}
+    </VStack>
   );
 }
