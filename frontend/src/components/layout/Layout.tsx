@@ -80,6 +80,16 @@ export function Layout({ children }: LayoutProps) {
                 </li>
                 <li className="nav-item">
                   <Link
+                    to="/budgets"
+                    className="nav-link"
+                    activeProps={{ className: 'active' }}
+                    onClick={() => setIsNavigationOpen(false)}
+                  >
+                    Budgets
+                  </Link>
+                </li>
+                <li className="nav-item">
+                  <Link
                     to="/categories"
                     className="nav-link"
                     activeProps={{ className: 'active' }}

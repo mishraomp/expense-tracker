@@ -37,7 +37,7 @@ Full-stack personal finance application with:
 | TanStack Table | 9.x | Data tables |
 | Bootstrap | 5.3.x | Styling framework |
 | Sass | - | CSS preprocessing |
-| D3 | 3.x | Data visualization |
+| Chart.js | 4.x | Data visualization (with react-chartjs-2) |
 | Vitest | 5.x | Unit tests |
 
 ### Infrastructure
@@ -243,7 +243,7 @@ If you cannot tell what any of these should be, **ask the user before you save**
 
 - All form inputs must have labels
 - Interactive elements must have ARIA attributes
-- Charts must include `<title>` and `<desc>` elements
+- Charts must have an `aria-label`; anything clickable on a chart also needs a button
 - Modals must trap focus and handle escape key
 - Color contrast must meet WCAG AA standards
 
@@ -253,7 +253,7 @@ If you cannot tell what any of these should be, **ask the user before you save**
 
 - Memoize table column definitions (TanStack Table)
 - Use React Query for data caching
-- D3 charts use `viewBox` for responsive scaling
+- Charts fill a `.chart-box` parent (`maintainAspectRatio: false`)
 - Consider virtualization for large lists
 
 ---

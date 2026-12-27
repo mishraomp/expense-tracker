@@ -9,6 +9,8 @@ import { CategoryBreakdownChart } from '../components/CategoryBreakdownChart';
 import { SubcategoryBreakdownChart } from '../components/SubcategoryBreakdownChart';
 import { SubcategoryLineItemsModal } from '../components/SubcategoryLineItemsModal';
 import { DateRangeFilter } from '../components/DateRangeFilter';
+import { BudgetChart } from '../components/BudgetChart';
+import { CategoryTagsChart } from '../components/CategoryTagsChart';
 import {
   useSpendingOverTime,
   useSpendingByCategory,
@@ -306,6 +308,8 @@ export const ReportsPage = () => {
                   })}
                 </div>
 
+                <CategoryTagsChart expenses={categoryTagsQuery.data.data} />
+
                 <div className="table-responsive">
                   <table className="table table-sm align-middle">
                     <thead>
@@ -380,7 +384,7 @@ export const ReportsPage = () => {
                   onSubcategoryClick={handleSubcategoryClick}
                 />
                 <div className="small text-muted mt-2">
-                  Click on a subcategory slice or legend item to view line items.
+                  Click on a subcategory slice or name to view line items.
                 </div>
               </>
             )}
@@ -423,7 +427,14 @@ export const ReportsPage = () => {
                 Error loading category budget: {catBudgetReport.error?.message || 'Unknown error'}
               </div>
             )}
-            {catBudgetReport.isSuccess && <CategoryBudgetReportTable rows={catBudgetReport.data} />}
+            {catBudgetReport.isSuccess && (
+              <>
+                <BudgetChart
+                  rows={catBudgetReport.data.map((r) => ({ ...r, name: r.categoryName }))}
+                />
+                <CategoryBudgetReportTable rows={catBudgetReport.data} />
+              </>
+            )}
           </div>
         </div>
       )}
@@ -446,7 +457,15 @@ export const ReportsPage = () => {
               </div>
             )}
             {subcatBudgetReport.isSuccess && (
-              <SubcategoryBudgetReportTable rows={subcatBudgetReport.data} />
+              <>
+                <BudgetChart
+                  rows={subcatBudgetReport.data.map((r) => ({
+                    ...r,
+                    name: `${r.categoryName} / ${r.subcategoryName}`,
+                  }))}
+                />
+                <SubcategoryBudgetReportTable rows={subcatBudgetReport.data} />
+              </>
             )}
           </div>
         </div>
