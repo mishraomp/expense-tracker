@@ -640,7 +640,8 @@ fn order_by(q: &Map<String, Value>) -> String {
             format!("{column} {}", if order == "asc" { "ASC" } else { "DESC" })
         })
         .collect();
-    if parts.is_empty() { "date DESC".into() } else { parts.join(", ") }
+    // The id keeps pages stable when rows tie.
+    if parts.is_empty() { "date DESC, expense_id".into() } else { parts.join(", ") + ", expense_id" }
 }
 
 async fn find_all(State(app): State<App>, user: User, Query(mut q): Query) -> ApiResult {

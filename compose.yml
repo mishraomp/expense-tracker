@@ -8,6 +8,43 @@ services:
     image: postgres:19
     container_name: expense-tracker-db
     mem_limit: 200m
+    # Sized for one user and a database of tens of MB.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - effective_cache_size=128MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - max_connections=25
+      - -c
+      - max_parallel_workers_per_gather=0
+      - -c
+      - max_parallel_maintenance_workers=0
+      - -c
+      - max_worker_processes=4
+      - -c
+      - max_logical_replication_workers=0
+      - -c
+      - autovacuum_max_workers=1
+      - -c
+      - autovacuum_worker_slots=2
+      - -c
+      - io_method=sync
+      - -c
+      - wal_level=minimal
+      - -c
+      - max_wal_senders=0
+      - -c
+      - min_wal_size=32MB
+      - -c
+      - max_wal_size=256MB
+      - -c
+      - huge_pages=off
+      - -c
+      - random_page_cost=1.1
     labels:
       keep: "true"
     environment:

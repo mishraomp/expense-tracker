@@ -64,4 +64,3 @@ INSERT INTO bulk_import_jobs(id,initiated_by_user_id,total_files,status,started_
 INSERT INTO import_sessions(id,user_id,file_name,file_type,total_rows,successful_rows,failed_rows,error_details,status,created_at,updated_at) VALUES
 ('80000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000001','x.csv','csv',2,1,1,'[{"row":2,"errors":["Amount is required"]}]','completed','2026-12-11T00:00:00Z','2026-12-11T00:00:00Z');
 COMMIT;
-REFRESH MATERIALIZED VIEW mv_expense_list;
