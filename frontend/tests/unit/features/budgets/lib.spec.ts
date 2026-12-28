@@ -110,3 +110,18 @@ describe('budget totals', () => {
       { start: march.start, end: march.end },
     ]));
 });
+
+describe('budget row order', () => {
+  it('sorts categories and their subcategories by name, ignoring case', () => {
+    const named = (...names: string[]) => names.map((name) => ({ id: name, name }));
+    const tree = buildTree(
+      named('travel', 'Home', 'auto', 'Food'),
+      named('water', 'Strata', 'hydro').map((sub) => ({ ...sub, categoryId: 'Home' })),
+      [],
+      [],
+      2026,
+    );
+    expect(tree.map((node) => node.name)).toEqual(['auto', 'Food', 'Home', 'travel']);
+    expect(tree[2].subs.map((node) => node.name)).toEqual(['hydro', 'Strata', 'water']);
+  });
+});

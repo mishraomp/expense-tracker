@@ -61,6 +61,10 @@ const budgetsOf = (budgets: Budget[], ownerId: string) =>
     .filter((b) => b.ownerId === ownerId)
     .sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
 
+const byName = (a: { name: string }, b: { name: string }) =>
+  a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+
+/** Categories and their subcategories, both in name order. */
 export function buildTree(
   categories: { id: string; name: string; colorCode?: string | null }[],
   subcategories: { id: string; name: string; categoryId: string }[],
@@ -71,9 +75,10 @@ export function buildTree(
   const ownCategory = uniqueBudgets(categoryBudgets);
   const ownSubcategory = uniqueBudgets(subcategoryBudgets);
 
-  return categories.map((category) => {
+  return [...categories].sort(byName).map((category) => {
     const subs = subcategories
       .filter((sub) => sub.categoryId === category.id)
+      .sort(byName)
       .map((sub): BudgetNode => {
         const budgets = budgetsOf(ownSubcategory, sub.id);
         return {
