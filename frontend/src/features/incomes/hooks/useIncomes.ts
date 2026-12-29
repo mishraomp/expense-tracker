@@ -14,14 +14,6 @@ export const useIncomes = (query?: IncomeListQuery) => {
   });
 };
 
-export const useIncome = (id: string) => {
-  return useQuery({
-    queryKey: ['incomes', id],
-    queryFn: () => incomeApi.getIncome(id),
-    enabled: !!id,
-  });
-};
-
 export const useCreateIncome = () => {
   const queryClient = useQueryClient();
 

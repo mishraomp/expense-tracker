@@ -21,11 +21,6 @@ export const incomeApi = {
     return response.data;
   },
 
-  getIncome: async (id: string): Promise<Income> => {
-    const response = await api.get<Income>(`/incomes/${id}`);
-    return response.data;
-  },
-
   createIncome: async (data: CreateIncomeRequest): Promise<Income> => {
     const response = await api.post<Income>('/incomes', data);
     return response.data;

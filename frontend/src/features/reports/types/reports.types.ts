@@ -26,12 +26,6 @@ export interface SubcategoryBreakdownItem {
   amount: string; // decimal string
 }
 
-export interface BudgetVsActualPoint {
-  bucket: string; // YYYY-MM-DD, first of month
-  budgetAmount: string; // decimal string
-  actualAmount: string; // decimal string
-}
-
 export interface SpendingOverTimeQuery {
   startDate: string; // YYYY-MM-DD
   endDate: string;
@@ -63,13 +57,6 @@ export interface SpendingByCategoryTagsResponse {
 }
 
 export interface SpendingBySubcategoryQuery {
-  startDate: string;
-  endDate: string;
-  categoryId?: string;
-  subcategoryId?: string;
-}
-
-export interface BudgetVsActualQuery {
   startDate: string;
   endDate: string;
   categoryId?: string;
@@ -158,52 +145,6 @@ export type ReportType =
   | 'spending-by-subcategory'
   | 'budget-vs-actual'
   | 'income-vs-expense';
-
-// Item-level report types
-export interface TopExpenseItem {
-  name: string;
-  totalAmount: string;
-  itemCount: number;
-  expenseCount: number;
-  categoryId: string | null;
-  categoryName: string | null;
-  colorCode: string | null;
-}
-
-export interface TopExpenseItemsQuery {
-  startDate?: string;
-  endDate?: string;
-  categoryId?: string;
-  limit?: number;
-}
-
-export interface ItemSearchResult {
-  id: string;
-  name: string;
-  amount: string;
-  expenseId: string;
-  expenseDate: string;
-  expenseDescription: string | null;
-  categoryId: string | null;
-  categoryName: string | null;
-  subcategoryId: string | null;
-  subcategoryName: string | null;
-  notes: string | null;
-}
-
-export interface ItemSearchQuery {
-  q: string;
-  startDate?: string;
-  endDate?: string;
-  categoryId?: string;
-  page?: number;
-  pageSize?: number;
-}
-
-export interface ItemSearchResponse {
-  data: ItemSearchResult[];
-  total: number;
-}
 
 // Subcategory line items types
 export interface SubcategoryLineItem {

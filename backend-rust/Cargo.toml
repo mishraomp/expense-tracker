@@ -16,7 +16,6 @@ axum = "0.8.9"
 base64 = "0.23"
 calamine = "0.41"
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
-croner = "5.1.2"
 dotenvy = "0.15"
 fancy-regex = "0.22"
 hex = "0.4"
@@ -38,7 +37,6 @@ tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.7", features = ["fs"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
-utoipa-swagger-ui = { version = "10", features = ["axum", "vendored"] }
 uuid = { version = "1.30", features = ["v4", "serde"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
@@ -49,6 +47,6 @@ wiremock = "0.6.5"
 all = "warn"
 
 [profile.release]
-lto = "thin"
+lto = "fat"
 codegen-units = 1
 strip = true

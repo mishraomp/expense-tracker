@@ -13,7 +13,7 @@ It reads `backend-rust/.env` and the shell. Variables in the shell win. Port 300
 | Variable | Default | Purpose |
 |---|---|---|
 | `COOKIE_SECURE` | off | `true` limits the session cookie to HTTPS. Set it when the app is not on localhost. |
-| `ENABLE_CRON_JOBS` | off | `true` starts the two scheduled jobs. |
+| `ENABLE_CRON_JOBS` | off | `true` deletes expired removed attachments once a day. |
 
 The database schema still comes from the Flyway migrations in `migrations/`. The program does not change the schema.
 

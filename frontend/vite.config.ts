@@ -7,7 +7,7 @@ const src = (file: string) => path.resolve(import.meta.dirname, './src', file);
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [TanStackRouterVite(), react()],
+  plugins: [TanStackRouterVite({ autoCodeSplitting: true }), react()],
   resolve: {
     alias: {
       '@': src(''),

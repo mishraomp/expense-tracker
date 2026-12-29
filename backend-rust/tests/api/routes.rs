@@ -36,14 +36,12 @@ async fn unknown_paths_answer_like_nestjs() {
 }
 
 #[tokio::test]
-async fn the_swagger_page_and_its_document_are_served() {
+async fn the_openapi_document_is_served() {
     let api = Api::new().await;
     let get = async |path: &str| api.send(Request::get(path).body(Body::empty()).unwrap()).await;
-    assert_eq!(get("/api/docs").await.status, 303);
-    let page = get("/api/docs/").await;
-    assert_eq!(page.status, 200);
-    assert!(page.body.as_str().unwrap().contains("swagger-ui"));
-    assert_eq!(get("/api/docs-json").await.body, *OPENAPI);
+    let document = get("/api/docs-json").await;
+    assert_eq!((document.status, document.body), (200, OPENAPI.clone()));
+    assert_eq!(get("/api/docs").await.status, 404);
 }
 
 #[tokio::test]
@@ -81,7 +79,10 @@ async fn production_serves_the_frontend_and_its_routes() {
     let page = send("GET", "/").await;
     assert_eq!(page.headers["x-frame-options"], "SAMEORIGIN");
     let policy = page.headers["content-security-policy"].to_str().unwrap();
-    assert!(policy.contains("frame-ancestors 'self'") && policy.contains("connect-src 'self'"), "{policy}");
+    assert_eq!(
+        policy,
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; form-action 'self';"
+    );
     std::fs::remove_dir_all(folder).unwrap();
 }
 

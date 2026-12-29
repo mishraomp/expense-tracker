@@ -84,14 +84,3 @@ export const useDeleteSubcategory = () => {
     },
   });
 };
-
-export const useSubcategoryExpenseCount = (id?: string) => {
-  return useQuery({
-    queryKey: ['subcategories', 'expenses-count', id],
-    queryFn: async (): Promise<{ count: number }> => {
-      const res = await api.get(`/subcategories/${id}/expenses-count`);
-      return res.data;
-    },
-    enabled: !!id,
-  });
-};

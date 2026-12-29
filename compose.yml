@@ -119,24 +119,6 @@ services:
       timeout: 10s
       retries: 3
 
-  # Not needed in normal use, because the API serves the frontend: docker compose --profile dev up -d --build frontend
-  # For live reload use `npm run dev` in frontend/ instead.
-  frontend:
-    profiles: ["dev"]
-    build:
-      context: ./frontend
-      args:
-        VITE_API_URL: /api/v1
-    container_name: expense-tracker-frontend
-    labels:
-      keep: "true"
-    environment:
-      BACKEND_URL: http://api:3000
-    ports:
-      - "${FRONTEND_DEV_PORT:-5174}:3000"
-    depends_on:
-      - api
-
   mcp-server:
     image: expense-tracker-mcp-server-rust
     build:

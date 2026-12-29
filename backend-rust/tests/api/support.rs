@@ -133,8 +133,6 @@ pub fn config() -> Config {
             api_base: "http://127.0.0.1:1".into(),
         },
         cron_enabled: false,
-        cron_orphan_scan: "0 0 * * 0".into(),
-        cron_purge: "0 02 * * *".into(),
     }
 }
 

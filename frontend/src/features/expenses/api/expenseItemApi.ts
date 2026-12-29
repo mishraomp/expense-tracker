@@ -36,22 +36,6 @@ export const useExpenseItems = (expenseId: string) => {
 };
 
 /**
- * Fetch a single expense item.
- * @param expenseId - Parent expense ID
- * @param itemId - Item ID
- */
-export const useExpenseItem = (expenseId: string, itemId: string) => {
-  return useQuery({
-    queryKey: expenseItemKeys.detail(expenseId, itemId),
-    queryFn: async (): Promise<ExpenseItem> => {
-      const response = await api.get(`/expenses/${expenseId}/items/${itemId}`);
-      return response.data;
-    },
-    enabled: !!expenseId && !!itemId,
-  });
-};
-
-/**
  * Create a new expense item.
  */
 export const useCreateExpenseItem = () => {
@@ -84,44 +68,6 @@ export const useCreateExpenseItem = () => {
     },
     onError: (error: any) => {
       const message = error.response?.data?.message || 'Failed to add item';
-      toast.error(message);
-    },
-  });
-};
-
-/**
- * Create multiple expense items at once.
- */
-export const useBulkCreateExpenseItems = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({
-      expenseId,
-      items,
-    }: {
-      expenseId: string;
-      items: CreateExpenseItemInput[];
-    }): Promise<ExpenseItem[]> => {
-      const response = await api.post(`/expenses/${expenseId}/items/bulk`, items);
-      return response.data;
-    },
-    onSuccess: (_data, variables) => {
-      // Invalidate items list, parent expense detail, and expense list (MV includes item counts)
-      queryClient.invalidateQueries({
-        queryKey: expenseItemKeys.all(variables.expenseId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: expenseKeys.detail(variables.expenseId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: expenseKeys.lists(),
-        refetchType: 'active',
-      });
-      toast.success('Items added successfully');
-    },
-    onError: (error: any) => {
-      const message = error.response?.data?.message || 'Failed to add items';
       toast.error(message);
     },
   });
@@ -260,37 +206,6 @@ export const useDeleteExpenseItem = () => {
         queryClient.setQueryData(expenseItemKeys.list(variables.expenseId), context.previousItems);
       }
       const message = error.response?.data?.message || 'Failed to delete item';
-      toast.error(message);
-    },
-  });
-};
-
-/**
- * Delete all items for an expense.
- */
-export const useDeleteAllExpenseItems = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (expenseId: string): Promise<void> => {
-      await api.delete(`/expenses/${expenseId}/items`);
-    },
-    onSuccess: (_data, expenseId) => {
-      // Invalidate items list, parent expense detail, and expense list (MV includes item counts)
-      queryClient.invalidateQueries({
-        queryKey: expenseItemKeys.all(expenseId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: expenseKeys.detail(expenseId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: expenseKeys.lists(),
-        refetchType: 'active',
-      });
-      toast.success('All items deleted successfully');
-    },
-    onError: (error: any) => {
-      const message = error.response?.data?.message || 'Failed to delete items';
       toast.error(message);
     },
   });

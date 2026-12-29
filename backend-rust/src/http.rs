@@ -38,7 +38,6 @@ static SEGMENTS: LazyLock<Vec<String>> = LazyLock::new(|| {
         .filter(|s| !s.is_empty() && !s.starts_with('{'))
         .map(str::to_owned)
         .collect();
-    all.push("docs".into());
     all.sort();
     all.dedup();
     all
@@ -301,7 +300,7 @@ fn etag(body: &[u8]) -> String {
 
 fn normalize(uri: &Uri) -> Option<Uri> {
     let path = uri.path().strip_suffix('/').filter(|p| !p.is_empty()).unwrap_or(uri.path());
-    let mut path = path
+    let path = path
         .split('/')
         .map(|s| {
             let lower = s.to_ascii_lowercase();
@@ -309,10 +308,6 @@ fn normalize(uri: &Uri) -> Option<Uri> {
         })
         .collect::<Vec<_>>()
         .join("/");
-    // The Swagger page is served with the slash, and redirects to it without.
-    if path == "/api/docs" && uri.path().ends_with('/') {
-        path.push('/');
-    }
     match uri.query() {
         Some(q) => format!("{path}?{q}").parse().ok(),
         None => path.parse().ok(),
@@ -413,16 +408,9 @@ pub async fn pipeline(State(app): State<App>, req: Request, next: Next) -> Respo
     response
 }
 
-/// The headers that the Caddy server in `frontend/Caddyfile` adds to the frontend files.
+/// The security headers of the frontend files.
 fn page_headers(headers: &mut HeaderMap) {
-    let policy = "default-src 'self' https://*.gov.bc.ca; \
-         script-src 'self' https://*.gov.bc.ca; \
-         style-src 'self' https://fonts.googleapis.com https://use.fontawesome.com 'unsafe-inline'; \
-         font-src 'self' https://fonts.gstatic.com; \
-         img-src 'self' data: https://fonts.googleapis.com https://www.w3.org https://*.gov.bc.ca https://*.tile.openstreetmap.org; \
-         frame-ancestors 'self'; \
-         form-action 'self'; \
-         connect-src 'self' https://*.gov.bc.ca wss://*.gov.bc.ca;";
+    let policy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; form-action 'self';";
     headers.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static(policy));
     for (name, value) in [
         ("x-frame-options", "SAMEORIGIN"),

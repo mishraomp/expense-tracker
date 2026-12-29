@@ -5,11 +5,8 @@ import type {
   SpendingByCategoryQuery,
   SpendingByCategoryTagsQuery,
   SpendingBySubcategoryQuery,
-  BudgetVsActualQuery,
   BudgetReportQuery,
   IncomeVsExpenseQuery,
-  TopExpenseItemsQuery,
-  ItemSearchQuery,
   SubcategoryLineItemsQuery,
 } from '../types/reports.types';
 
@@ -55,15 +52,6 @@ export const useSpendingBySubcategory = (
     queryFn: () => reportsApi.getSpendingBySubcategory(apiQuery),
     staleTime: 5 * 60 * 1000,
     enabled: enabled && !!apiQuery.startDate && !!apiQuery.endDate,
-  });
-};
-
-export const useBudgetVsActual = (query: BudgetVsActualQuery) => {
-  return useQuery({
-    queryKey: ['reports', 'budget-vs-actual', query],
-    queryFn: () => reportsApi.getBudgetVsActual(query),
-    staleTime: 5 * 60 * 1000,
-    enabled: true,
   });
 };
 
@@ -117,29 +105,6 @@ export const useBudgetedExpenses = (query: { startDate: string; endDate: string 
     queryFn: () => reportsApi.getBudgetedExpenses(query),
     staleTime: 5 * 60 * 1000,
     enabled: !!query.startDate && !!query.endDate,
-  });
-};
-
-/**
- * Hook to fetch top expense items aggregated by name.
- */
-export const useTopExpenseItems = (query: TopExpenseItemsQuery) => {
-  return useQuery({
-    queryKey: ['reports', 'items', 'top', query],
-    queryFn: () => reportsApi.getTopExpenseItems(query),
-    staleTime: 5 * 60 * 1000,
-  });
-};
-
-/**
- * Hook to search expense items by name.
- */
-export const useSearchExpenseItems = (query: ItemSearchQuery) => {
-  return useQuery({
-    queryKey: ['reports', 'items', 'search', query],
-    queryFn: () => reportsApi.searchExpenseItems(query),
-    staleTime: 2 * 60 * 1000, // 2 minutes for search results
-    enabled: !!query.q && query.q.length >= 2, // Only search with at least 2 characters
   });
 };
 

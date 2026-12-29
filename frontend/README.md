@@ -50,7 +50,6 @@ All commands are for PowerShell, from the project root unless noted.
    $env:POSTGRES_HOST = "127.0.0.1"; $env:POSTGRES_PORT = "55433"; $env:POSTGRES_USER = "postgres"
    $env:POSTGRES_PASSWORD = "postgres"; $env:POSTGRES_DATABASE = "expense_e2e"
    $env:NODE_ENV = "production"; $env:PORT = "3199"; $env:FRONTEND_PATH = "$repo/frontend/dist"
-   Remove-Item Env:PGBOUNCER_URL -ErrorAction SilentlyContinue
    Set-Location $env:TEMP
    "e2e-local-password-123" | & "$repo/backend-rust/target/debug/expense-tracker-api.exe" create-user e2e@example.com
    & "$repo/backend-rust/target/debug/expense-tracker-api.exe"
@@ -119,12 +118,6 @@ Open the HTML report:
 ```bash
 npx playwright show-report playwright-report
 ```
-
-### CI Integration
-
-E2E tests run automatically on PRs to `main`/`release` via `.github/workflows/e2e.yml`.
-
-Set repository secrets `E2E_USERNAME` and `E2E_PASSWORD` (or rely on defaults).
 
 ---
 

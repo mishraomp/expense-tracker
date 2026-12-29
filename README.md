@@ -46,9 +46,9 @@ This README documents the current, implemented behavior. Sections indicate featu
 - Reports: Yearly/Monthly Income vs Expense chart and drill-down subcategory pie
 - Attachments: Uploads and linking to expenses
 - Authentication: password sign-in inside the API, with a session cookie
+- Budgets page: budgets for categories and subcategories
 
 Partially implemented / In-progress
-- Budgeting: data models include `budgetAmount` and `budgetPeriod`, with UI and analytics planned
 - Budget variance & alerts: ideas on roadmap
 
 ---
@@ -168,14 +168,14 @@ The restore target is the `--date=` flag. Restore pulls the file from Google Dri
 ## 10. Data Model Summary
 Key entities:
 - `User`
-- `Category` (color, budgets)
+- `Category` (color)
 - `Subcategory` (nested under Category)
 - `Expense` (amount, date, category/subcategory, tags, attachment links)
 - `Income`
 - `Tag` (per-user tags for flexible filtering)
 - `ImportSession'`
 
-Notes: Recurring expenses are implemented by generating multiple expense rows at creation (no separate Recurrence entity). Budgeting fields exist, and UI/analytics are planned.
+Notes: Recurring expenses are implemented by generating multiple expense rows at creation (no separate Recurrence entity). Budgets are in their own `budgets` table.
 
 ---
 ## 11. Reports & Analytics

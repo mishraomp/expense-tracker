@@ -77,7 +77,7 @@ async fn serve() -> Result<(), String> {
     let port = cfg.port;
     let app = app_state(db, cfg);
     if app.cfg.cron_enabled {
-        cron::start(app.clone())?;
+        cron::start(app.clone());
     }
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port))
         .await

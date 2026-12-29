@@ -8,17 +8,11 @@ import type {
   SpendingByCategoryTagsResponse,
   SpendingBySubcategoryQuery,
   SubcategoryBreakdownItem,
-  BudgetVsActualQuery,
-  BudgetVsActualPoint,
   CategoryBudgetReportRow,
   SubcategoryBudgetReportRow,
   BudgetReportQuery,
   IncomeVsExpenseQuery,
   IncomeVsExpenseResponse,
-  TopExpenseItem,
-  TopExpenseItemsQuery,
-  ItemSearchQuery,
-  ItemSearchResponse,
   SubcategoryLineItemsQuery,
   SubcategoryLineItemsResponse,
 } from '../types/reports.types';
@@ -59,13 +53,6 @@ export const reportsApi = {
     query: SpendingBySubcategoryQuery,
   ): Promise<SubcategoryBreakdownItem[]> => {
     const { data } = await api.get<SubcategoryBreakdownItem[]>('/reports/spending-by-subcategory', {
-      params: query,
-    });
-    return data;
-  },
-
-  getBudgetVsActual: async (query: BudgetVsActualQuery): Promise<BudgetVsActualPoint[]> => {
-    const { data } = await api.get<BudgetVsActualPoint[]>('/reports/budget-vs-actual', {
       params: query,
     });
     return data;
@@ -147,28 +134,6 @@ export const reportsApi = {
     endDate: string;
   }): Promise<{ budgetedExpenses: number }> => {
     const { data } = await api.get<{ budgetedExpenses: number }>('/reports/budgets/expenses', {
-      params: query,
-    });
-    return data;
-  },
-
-  /**
-   * Get top expense items aggregated by name.
-   * Returns items sorted by total amount descending.
-   */
-  getTopExpenseItems: async (query: TopExpenseItemsQuery): Promise<TopExpenseItem[]> => {
-    const { data } = await api.get<TopExpenseItem[]>('/reports/items/top', {
-      params: query,
-    });
-    return data;
-  },
-
-  /**
-   * Search expense items by name.
-   * Supports partial matching and pagination.
-   */
-  searchExpenseItems: async (query: ItemSearchQuery): Promise<ItemSearchResponse> => {
-    const { data } = await api.get<ItemSearchResponse>('/reports/items/search', {
       params: query,
     });
     return data;

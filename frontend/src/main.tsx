@@ -10,7 +10,7 @@ import 'bootstrap-icons/font/bootstrap-icons.css';
 
 // Import the generated route tree
 import { routeTree } from './routeTree.gen';
-import { useAuthStore } from './stores';
+import { useAuthStore } from '@/stores/auth';
 import { queryClient } from './services/queryClient';
 
 // Create a new router instance

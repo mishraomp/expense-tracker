@@ -2,7 +2,6 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { useRouterState } from '@tanstack/react-router';
 import { AppShell } from '@astryxdesign/core/AppShell';
 import { Avatar } from '@astryxdesign/core/Avatar';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
@@ -102,13 +101,6 @@ export function Layout({ children }: LayoutProps) {
               <Text type="supporting">{userInfo.email}</Text>
             </VStack>
           </HStack>
-          {userInfo.roles && userInfo.roles.length > 0 && (
-            <HStack gap={2} wrap="wrap">
-              {userInfo.roles.map((r) => (
-                <Badge key={r} label={r} />
-              ))}
-            </HStack>
-          )}
           <HStack justify="end" gap={2}>
             <Button label="Close" variant="secondary" onClick={() => setShowUserModal(false)} />
             <Button label="Logout" variant="primary" onClick={() => logout()} />

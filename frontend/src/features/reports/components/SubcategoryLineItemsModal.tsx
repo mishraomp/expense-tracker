@@ -14,7 +14,6 @@ import { Text } from '@astryxdesign/core/Text';
 import { AppDialog } from '@/components/ui/AppDialog';
 import { useSubcategoryLineItems } from '../hooks/useReports';
 import type { SubcategoryBreakdownItem } from '../types/reports.types';
-import Decimal from 'decimal.js';
 
 interface Props {
   isOpen: boolean;
@@ -64,7 +63,7 @@ export const SubcategoryLineItemsModal = ({
           <>
             <div className="total-line">
               <strong>Total:</strong>{' '}
-              <span className="strong">${new Decimal(query.data.total).toFixed(2)}</span>
+              <span className="strong">${Number(query.data.total).toFixed(2)}</span>
               <span className="text-subtle">
                 ({query.data.items.length} line item
                 {query.data.items.length !== 1 ? 's' : ''})
@@ -91,7 +90,7 @@ export const SubcategoryLineItemsModal = ({
                           {item.name}
                         </TableCell>
                         <TableCell data-label="Amount" className="num">
-                          ${new Decimal(item.amount).toFixed(2)}
+                          ${Number(item.amount).toFixed(2)}
                         </TableCell>
                         <TableCell data-label="From Expense" className="text-subtle">
                           {item.expenseDescription || '(No description)'}

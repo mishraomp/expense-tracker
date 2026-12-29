@@ -30,10 +30,8 @@ pub struct Config {
     pub attachment_max_per_record: i64,
     pub attachment_max_bytes: usize,
     pub google: GoogleConfig,
-    /// The TypeScript backend defines two scheduled jobs but never starts them.
+    /// Starts the daily attachment purge.
     pub cron_enabled: bool,
-    pub cron_orphan_scan: String,
-    pub cron_purge: String,
 }
 
 /// A variable that is set and not empty.
@@ -69,33 +67,19 @@ impl Config {
                 api_base: "https://www.googleapis.com".into(),
             },
             cron_enabled: env::var("ENABLE_CRON_JOBS").is_ok_and(|v| v == "true"),
-            // NestJS CronExpression.EVERY_WEEK and EVERY_DAY_AT_2AM.
-            cron_orphan_scan: var_or("CRON_ORPHAN_SCAN_SCHEDULE", "0 0 * * 0"),
-            cron_purge: var_or("CRON_PURGE_SCHEDULE", "0 02 * * *"),
         })
     }
 }
 
-/// Database settings: `PGBOUNCER_URL`, or the `POSTGRES_*` parts.
+/// Database settings from the `POSTGRES_*` variables.
 pub fn database_options() -> Result<PgConnectOptions, String> {
-    let schema = var_or("POSTGRES_SCHEMA", "public");
-    let options = match var("PGBOUNCER_URL") {
-        // PgBouncer in transaction mode cannot keep prepared statements.
-        Some(url) => url
-            .parse::<PgConnectOptions>()
-            .map_err(|_| "PGBOUNCER_URL is not a valid address".to_string())?
-            .statement_cache_capacity(0),
-        None => {
-            let port = var_or("POSTGRES_PORT", "5432");
-            PgConnectOptions::new_without_pgpass()
-                .host(&var_or("POSTGRES_HOST", "localhost"))
-                .port(port.parse().map_err(|_| format!("POSTGRES_PORT is not a port number: {port}"))?)
-                .username(&var_or("POSTGRES_USER", "postgres"))
-                .password(&var_or("POSTGRES_PASSWORD", "postgres"))
-                .database(&var_or("POSTGRES_DATABASE", "expense_tracker"))
-        }
-    };
-    Ok(if schema == "public" { options } else { options.options([("search_path", schema)]) })
+    let port = var_or("POSTGRES_PORT", "5432");
+    Ok(PgConnectOptions::new_without_pgpass()
+        .host(&var_or("POSTGRES_HOST", "localhost"))
+        .port(port.parse().map_err(|_| format!("POSTGRES_PORT is not a port number: {port}"))?)
+        .username(&var_or("POSTGRES_USER", "postgres"))
+        .password(&var_or("POSTGRES_PASSWORD", "postgres"))
+        .database(&var_or("POSTGRES_DATABASE", "expense_tracker")))
 }
 
 pub fn pool_options() -> PgPoolOptions {

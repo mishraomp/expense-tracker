@@ -14,9 +14,8 @@ pub mod validate;
 
 use std::sync::Arc;
 
-use axum::{Router, extract::DefaultBodyLimit, middleware};
+use axum::{Router, extract::DefaultBodyLimit, middleware, routing::get};
 use sqlx::PgPool;
-use utoipa_swagger_ui::{Config as SwaggerConfig, SwaggerUi};
 
 pub struct AppState {
     pub db: PgPool,
@@ -47,12 +46,9 @@ pub fn router(app: App) -> Router {
         .merge(modules::attachments::routes())
         .merge(modules::bulk::routes())
         .merge(modules::oauth::routes());
-    let docs = SwaggerUi::new("/api/docs")
-        .external_url_unchecked("/api/docs-json", http::OPENAPI.clone())
-        .config(SwaggerConfig::new(["/api/docs-json"]));
     Router::new()
         .nest("/api/v1", api)
-        .merge(docs)
+        .route("/api/docs-json", get(|| async { axum::Json(&*http::OPENAPI) }))
         .fallback(http::not_found)
         .method_not_allowed_fallback(http::not_found)
         .layer(DefaultBodyLimit::disable())
