@@ -279,6 +279,11 @@ fn list_dto() -> Vec<Field> {
             .array("Tag IDs must be an array")
             .each_uuid4("Each tag ID must be a valid UUID")
             .split(split_ids),
+        field("excludeTagIds")
+            .optional()
+            .array("Excluded tag IDs must be an array")
+            .each_uuid4("Each excluded tag ID must be a valid UUID")
+            .split(split_ids),
     ]
 }
 
@@ -292,8 +297,8 @@ fn number(m: &Map<String, Value>, key: &str) -> Option<f64> {
     m.get(key).and_then(Value::as_f64)
 }
 
-fn tag_ids(m: &Map<String, Value>) -> Result<Vec<Uuid>, ApiError> {
-    let list = m.get("tagIds").and_then(Value::as_array);
+fn tag_ids(m: &Map<String, Value>, key: &str) -> Result<Vec<Uuid>, ApiError> {
+    let list = m.get(key).and_then(Value::as_array);
     list.into_iter().flatten().filter_map(Value::as_str).map(http::uuid).collect()
 }
 
@@ -358,7 +363,7 @@ async fn create(State(app): State<App>, user: User, Body(mut b): Body) -> ApiRes
     let new = NewExpense {
         user: user.id,
         amount: decimal(number(&b, "amount").unwrap_or(f64::NAN))?,
-        tags: tag_ids(&b)?,
+        tags: tag_ids(&b, "tagIds")?,
         dto: &b,
     };
     let items = b.get("items").and_then(Value::as_array).filter(|i| !i.is_empty());
@@ -597,9 +602,13 @@ fn push_filters(sql: &mut QueryBuilder<Postgres>, user: Uuid, q: &Map<String, Va
     if let Some(name) = filled(q, "itemName") {
         sql.push(" AND item_names_text ILIKE ").push_bind(format!("%{name}%"));
     }
-    let tags = tag_ids(q)?;
+    let tags = tag_ids(q, "tagIds")?;
     if !tags.is_empty() {
         sql.push(" AND tag_ids && ").push_bind(tags);
+    }
+    let excluded = tag_ids(q, "excludeTagIds")?;
+    if !excluded.is_empty() {
+        sql.push(" AND NOT COALESCE(tag_ids && ").push_bind(excluded).push(", false)");
     }
     let (start, end) = (filled(q, "startDate"), filled(q, "endDate"));
     if let Some(d) = start {
@@ -851,7 +860,7 @@ async fn update(State(app): State<App>, user: User, Path(id): Path<String>, Body
     }
     if b.contains_key("tagIds") {
         sqlx::query("DELETE FROM expense_tags WHERE expense_id = $1").bind(id).execute(&mut *tx).await?;
-        insert_tags(&mut tx, id, &tag_ids(&b)?).await?;
+        insert_tags(&mut tx, id, &tag_ids(&b, "tagIds")?).await?;
     }
     tx.commit().await?;
 

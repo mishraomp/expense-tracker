@@ -27,6 +27,7 @@ export interface SubcategoryBreakdownItem {
 }
 
 export interface SpendingOverTimeQuery {
+  excludeTagIds?: string; // comma-separated
   startDate: string; // YYYY-MM-DD
   endDate: string;
   interval: 'day' | 'week' | 'month';
@@ -35,6 +36,7 @@ export interface SpendingOverTimeQuery {
 }
 
 export interface SpendingByCategoryQuery {
+  excludeTagIds?: string; // comma-separated
   startDate: string;
   endDate: string;
   categoryId?: string;
@@ -42,6 +44,7 @@ export interface SpendingByCategoryQuery {
 }
 
 export interface SpendingByCategoryTagsQuery {
+  excludeTagIds?: string; // comma-separated
   startDate: string;
   endDate: string;
   categoryId?: string;
@@ -57,6 +60,7 @@ export interface SpendingByCategoryTagsResponse {
 }
 
 export interface SpendingBySubcategoryQuery {
+  excludeTagIds?: string; // comma-separated
   startDate: string;
   endDate: string;
   categoryId?: string;
@@ -101,6 +105,7 @@ export interface SubcategoryBudgetReportRow {
 }
 
 export interface BudgetReportQuery {
+  excludeTagIds?: string; // comma-separated
   startDate?: string;
   endDate?: string;
   categoryId?: string;
@@ -108,6 +113,7 @@ export interface BudgetReportQuery {
 }
 
 export interface IncomeVsExpenseQuery {
+  excludeTagIds?: string; // comma-separated
   startDate?: string;
   endDate?: string;
 }
@@ -158,6 +164,7 @@ export interface SubcategoryLineItem {
 }
 
 export interface SubcategoryLineItemsQuery {
+  excludeTagIds?: string; // comma-separated
   subcategoryId: string;
   startDate: string;
   endDate: string;

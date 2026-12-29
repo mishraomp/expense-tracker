@@ -20,6 +20,7 @@ interface Props {
   subcategory: SubcategoryBreakdownItem | null;
   startDate: string;
   endDate: string;
+  excludeTagIds?: string;
   onClose: () => void;
 }
 
@@ -28,12 +29,14 @@ export const SubcategoryLineItemsModal = ({
   subcategory,
   startDate,
   endDate,
+  excludeTagIds,
   onClose,
 }: Props) => {
   const query = useSubcategoryLineItems({
     subcategoryId: subcategory?.subcategoryId || '',
     startDate,
     endDate,
+    excludeTagIds,
   });
 
   if (!isOpen || !subcategory) return null;

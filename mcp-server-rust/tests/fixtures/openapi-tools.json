@@ -67,6 +67,13 @@
      "items": {
       "type": "string"
      }
+    },
+    "excludeTagIds": {
+     "description": "Leave out expenses that have any of these tags (comma-separated string or array).",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
     }
    }
   }
@@ -1215,6 +1222,13 @@
     "subcategoryId": {
      "description": "Subcategory UUID filter.",
      "type": "string"
+    },
+    "excludeTagIds": {
+     "description": "Leave out expenses that have any of these tags (comma-separated).",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
     }
    },
    "required": [
@@ -1247,6 +1261,13 @@
     "subcategoryId": {
      "description": "Subcategory UUID filter.",
      "type": "string"
+    },
+    "excludeTagIds": {
+     "description": "Leave out expenses that have any of these tags (comma-separated).",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
     }
    },
    "required": [
@@ -1277,6 +1298,13 @@
     },
     "tagIds": {
      "description": "Tag UUIDs, as repeated values or a comma-separated list.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "excludeTagIds": {
+     "description": "Leave out expenses that have any of these tags (comma-separated).",
      "type": "array",
      "items": {
       "type": "string"
@@ -1312,6 +1340,13 @@
     "subcategoryId": {
      "description": "Subcategory UUID filter.",
      "type": "string"
+    },
+    "excludeTagIds": {
+     "description": "Leave out expenses that have any of these tags (comma-separated).",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
     }
    },
    "required": [
@@ -1370,6 +1405,13 @@
     "categoryId": {
      "description": "Restrict the report to a single category UUID.",
      "type": "string"
+    },
+    "excludeTagIds": {
+     "description": "Leave out expenses that have any of these tags (comma-separated).",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
     }
    }
   }
@@ -1397,6 +1439,13 @@
     "subcategoryId": {
      "description": "Restrict the report to a single subcategory UUID.",
      "type": "string"
+    },
+    "excludeTagIds": {
+     "description": "Leave out expenses that have any of these tags (comma-separated).",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
     }
    }
   }
@@ -1416,6 +1465,13 @@
     "endDate": {
      "description": "YYYY-MM-DD, inclusive.",
      "type": "string"
+    },
+    "excludeTagIds": {
+     "description": "Leave out expenses that have any of these tags (comma-separated).",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
     }
    }
   }
@@ -1458,6 +1514,13 @@
     "endDate": {
      "type": "string",
      "description": "YYYY-MM-DD, inclusive."
+    },
+    "excludeTagIds": {
+     "description": "Leave out expenses that have any of these tags (comma-separated).",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
     }
    },
    "required": [
@@ -1512,6 +1575,13 @@
     "endDate": {
      "type": "string",
      "description": "YYYY-MM-DD, inclusive."
+    },
+    "excludeTagIds": {
+     "description": "Leave out expenses that have any of these tags (comma-separated).",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
     }
    },
    "required": [

@@ -21,6 +21,7 @@ import { toYYYYMMDD } from '@/services/date';
 import { useCategories } from '@/features/expenses/api/categoryApi';
 import { useTags } from '@/features/expenses/api/tagApi';
 import { TagSelector } from '@/components/tags';
+import { ExcludeTagsFilter } from '@/components/tags/ExcludeTagsFilter';
 import { TagBadge } from '@/components/tags/TagBadge';
 import { SpendingOverTimeChart } from '../components/SpendingOverTimeChart';
 import { CategoryBreakdownChart } from '../components/CategoryBreakdownChart';
@@ -70,6 +71,10 @@ export const ReportsPage = () => {
   const [categoryTagsCategoryId, setCategoryTagsCategoryId] = useState<string>('');
   const [categoryTagsTagIds, setCategoryTagsTagIds] = useState<string[]>([]);
 
+  // Kept when the report changes.
+  const [excludedTagIds, setExcludedTagIds] = useState<string[]>([]);
+  const excludeTagIds = excludedTagIds.join(',') || undefined;
+
   const categoriesQuery = useCategories();
   const tagsQuery = useTags();
 
@@ -98,17 +103,20 @@ export const ReportsPage = () => {
 
   // Only fetch data for the currently selected report to avoid unnecessary API calls
   const spendingQuery = useSpendingOverTime({
+    excludeTagIds,
     startDate,
     endDate,
     interval,
     enabled: selectedReport === 'spending-over-time',
   });
   const categoryQuery = useSpendingByCategory({
+    excludeTagIds,
     startDate,
     endDate,
     enabled: selectedReport === 'spending-by-category',
   });
   const categoryTagsQuery = useSpendingByCategoryTags({
+    excludeTagIds,
     startDate,
     endDate,
     categoryId: categoryTagsCategoryId || undefined,
@@ -116,16 +124,19 @@ export const ReportsPage = () => {
     enabled: selectedReport === 'spending-by-category-tags',
   });
   const subcategoryQuery = useSpendingBySubcategory({
+    excludeTagIds,
     startDate,
     endDate,
     enabled: selectedReport === 'spending-by-subcategory',
   });
   const catBudgetReport = useCategoryBudgetReport({
+    excludeTagIds,
     startDate,
     endDate,
     enabled: selectedReport === 'category-budget',
   });
   const subcatBudgetReport = useSubcategoryBudgetReport({
+    excludeTagIds,
     startDate,
     endDate,
     enabled: selectedReport === 'subcategory-budget',
@@ -174,6 +185,8 @@ export const ReportsPage = () => {
           </option>
         ))}
       </SelectField>
+
+      <ExcludeTagsFilter selectedTagIds={excludedTagIds} onChange={setExcludedTagIds} />
 
       {selectedReport !== 'income-vs-expense' && (
         <HStack gap={4} wrap="wrap" vAlign="end">
@@ -352,7 +365,9 @@ export const ReportsPage = () => {
             </>
           )}
 
-          {selectedReport === 'income-vs-expense' && <IncomeVsExpenseReport />}
+          {selectedReport === 'income-vs-expense' && (
+            <IncomeVsExpenseReport excludeTagIds={excludeTagIds} />
+          )}
 
           {selectedReport === 'category-budget' && (
             <>
@@ -394,6 +409,7 @@ export const ReportsPage = () => {
         subcategory={selectedSubcategory}
         startDate={startDate}
         endDate={endDate}
+        excludeTagIds={excludeTagIds}
         onClose={handleCloseSubcategoryModal}
       />
     </VStack>

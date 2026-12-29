@@ -11,7 +11,7 @@ import { IncomeVsExpenseChart } from './IncomeVsExpenseChart';
 import SubcategoryBreakdownModal from './SubcategoryBreakdownModal';
 // SubcategoryBreakdownChart is used inside `SubcategoryBreakdownModal`
 
-export const IncomeVsExpenseReport = () => {
+export const IncomeVsExpenseReport = ({ excludeTagIds }: { excludeTagIds?: string }) => {
   const today = new Date();
   const currentYear = today.getFullYear();
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
@@ -21,13 +21,13 @@ export const IncomeVsExpenseReport = () => {
   const startDate = toYYYYMMDD(new Date(selectedYear, 0, 1));
   const endDate = toYYYYMMDD(new Date(selectedYear, 11, 31));
 
-  const query = useIncomeVsExpense({ startDate, endDate });
+  const query = useIncomeVsExpense({ startDate, endDate, excludeTagIds });
 
   // Fetch total budget for the selected year directly from the budgets table
   const budgetQuery = useTotalBudget({ startDate, endDate });
 
   // Fetch expenses against budgeted categories for the selected year
-  const budgetedExpensesQuery = useBudgetedExpenses({ startDate, endDate });
+  const budgetedExpensesQuery = useBudgetedExpenses({ startDate, endDate, excludeTagIds });
 
   // Get the total budget value
   const totalBudget = budgetQuery.data?.totalBudget ?? 0;

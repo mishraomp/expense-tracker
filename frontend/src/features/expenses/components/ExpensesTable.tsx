@@ -251,6 +251,16 @@ export default function ExpensesTable({
     [filters, onFilterChange],
   );
 
+  const handleExcludeTagChange = useCallback(
+    (excludeTagIds: string[]) => {
+      onFilterChange?.({
+        ...filters,
+        excludeTagIds: excludeTagIds.length > 0 ? excludeTagIds : undefined,
+      });
+    },
+    [filters, onFilterChange],
+  );
+
   const handleStartDateChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const value = e.target.value;
@@ -295,7 +305,8 @@ export default function ExpensesTable({
     (filters.startDate && filters.startDate !== getDefaultStartDate()) ||
     (filters.endDate && filters.endDate !== getDefaultEndDate()) ||
     filters.itemName ||
-    (filters.tagIds && filters.tagIds.length > 0);
+    (filters.tagIds && filters.tagIds.length > 0) ||
+    (filters.excludeTagIds && filters.excludeTagIds.length > 0);
 
   const columns = useMemo(
     () =>
@@ -595,6 +606,14 @@ export default function ExpensesTable({
           selectedTagIds={filters.tagIds || []}
           onChange={handleTagFilterChange}
           placeholder="Filter by tag..."
+          label="Filter by tag"
+        />
+        <TagFilterSelect
+          tags={allTags}
+          selectedTagIds={filters.excludeTagIds || []}
+          onChange={handleExcludeTagChange}
+          placeholder="Exclude tag..."
+          label="Exclude tags"
         />
       </th>
       {/* Actions: Clear button */}
@@ -625,6 +644,7 @@ export default function ExpensesTable({
     filters.startDate !== getDefaultStartDate() || filters.endDate !== getDefaultEndDate(),
     filters.itemName,
     filters.tagIds?.length,
+    filters.excludeTagIds?.length,
   ].filter(Boolean).length;
 
   const renderMobileFilters = () => (
@@ -736,6 +756,17 @@ export default function ExpensesTable({
               selectedTagIds={filters.tagIds || []}
               onChange={handleTagFilterChange}
               placeholder="Filter by tag..."
+              label="Filter by tag"
+            />
+          </div>
+          <div className="field span-all">
+            <label className="field__label">Exclude tags</label>
+            <TagFilterSelect
+              tags={allTags}
+              selectedTagIds={filters.excludeTagIds || []}
+              onChange={handleExcludeTagChange}
+              placeholder="Exclude tag..."
+              label="Exclude tags"
             />
           </div>
         </div>

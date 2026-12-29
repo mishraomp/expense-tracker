@@ -47,6 +47,9 @@ export const useExpenses = (query: ExpenseListQuery = {}) => {
       if (query.tagIds && query.tagIds.length > 0) {
         params.append('tagIds', query.tagIds.join(','));
       }
+      if (query.excludeTagIds && query.excludeTagIds.length > 0) {
+        params.append('excludeTagIds', query.excludeTagIds.join(','));
+      }
 
       const response = await api.get(`/expenses?${params.toString()}`);
       return response.data;
