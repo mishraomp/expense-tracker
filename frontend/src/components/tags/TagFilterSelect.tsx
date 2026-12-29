@@ -8,6 +8,8 @@ export interface TagFilterSelectProps {
   selectedTagIds: string[];
   onChange: (tagIds: string[]) => void;
   placeholder?: string;
+  /** Accessible name, needed when two of these sit side by side. */
+  label?: string;
   disabled?: boolean;
 }
 
@@ -21,6 +23,7 @@ export const TagFilterSelect: React.FC<TagFilterSelectProps> = ({
   selectedTagIds,
   onChange,
   placeholder = 'Filter by tag...',
+  label,
   disabled = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -160,6 +163,7 @@ export const TagFilterSelect: React.FC<TagFilterSelectProps> = ({
           }
         }}
         role="combobox"
+        aria-label={label}
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         aria-disabled={disabled}

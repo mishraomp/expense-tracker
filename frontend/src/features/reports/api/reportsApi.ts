@@ -48,6 +48,7 @@ export const reportsApi = {
     params.append('endDate', query.endDate);
     if (query.categoryId) params.append('categoryId', query.categoryId);
     if (query.tagIds && query.tagIds.length > 0) params.append('tagIds', query.tagIds.join(','));
+    if (query.excludeTagIds) params.append('excludeTagIds', query.excludeTagIds);
 
     const { data } = await api.get<SpendingByCategoryTagsResponse>(
       `/reports/spending-by-category-tags?${params.toString()}`,
@@ -145,6 +146,7 @@ export const reportsApi = {
   getBudgetedExpenses: async (query: {
     startDate: string;
     endDate: string;
+    excludeTagIds?: string;
   }): Promise<{ budgetedExpenses: number }> => {
     const { data } = await api.get<{ budgetedExpenses: number }>('/reports/budgets/expenses', {
       params: query,
@@ -181,11 +183,11 @@ export const reportsApi = {
   getSubcategoryLineItems: async (
     query: SubcategoryLineItemsQuery,
   ): Promise<SubcategoryLineItemsResponse> => {
-    const { subcategoryId, startDate, endDate } = query;
+    const { subcategoryId, startDate, endDate, excludeTagIds } = query;
     const { data } = await api.get<SubcategoryLineItemsResponse>(
       `/reports/subcategory/${subcategoryId}/items`,
       {
-        params: { startDate, endDate },
+        params: { startDate, endDate, excludeTagIds },
       },
     );
     return data;

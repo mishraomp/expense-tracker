@@ -47,8 +47,8 @@ const toBudgets = <T extends ReportRow>(rows: T[], ownerId: (row: T) => string):
       : [],
   );
 
-async function fetchSpending({ start, end }: Range): Promise<Spending> {
-  const query = { startDate: start, endDate: end };
+async function fetchSpending({ start, end }: Range, excludeTagIds?: string): Promise<Spending> {
+  const query = { startDate: start, endDate: end, excludeTagIds };
   const [categories, subcategories] = await Promise.all([
     reportsApi.getSpendingByCategory(query),
     reportsApi.getSpendingBySubcategory(query),
@@ -62,7 +62,10 @@ async function fetchSpending({ start, end }: Range): Promise<Spending> {
 /** An old budget list would let a save overwrite a budget that it does not show. */
 const alwaysRefetch = { staleTime: 0, refetchOnMount: 'always' as const };
 
-export function useBudgetsData(year: number): {
+export function useBudgetsData(
+  year: number,
+  excludeTagIds?: string, // leaves these out of the spending; the budgets stay
+): {
   tree: BudgetNode[];
   spending: (range: Range) => Spending | undefined; // undefined while loading or after a failure
   isLoading: boolean; // true only until the first full load
@@ -103,8 +106,8 @@ export function useBudgetsData(year: number): {
       : [];
   const spendingQueries = useQueries({
     queries: ranges.map((range) => ({
-      queryKey: ['reports', 'budgets-tab', 'spending', range.start, range.end],
-      queryFn: () => fetchSpending(range),
+      queryKey: ['reports', 'budgets-tab', 'spending', range.start, range.end, excludeTagIds],
+      queryFn: () => fetchSpending(range, excludeTagIds),
       refetchOnMount: 'always' as const,
     })),
   });

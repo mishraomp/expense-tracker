@@ -1,6 +1,7 @@
 import { Banner } from '@astryxdesign/core/Banner';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { VStack } from '@astryxdesign/core/Stack';
+import { ExcludeTagsFilter } from '@/components/tags/ExcludeTagsFilter';
 import { SelectField } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useState } from 'react';
@@ -14,7 +15,11 @@ const FIRST_YEAR = 2025;
 export default function BudgetsPage() {
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState(currentYear);
-  const { tree, spending, isLoading, isError, budgetsAreCurrent } = useBudgetsData(year);
+  const [excludedTagIds, setExcludedTagIds] = useState<string[]>([]);
+  const { tree, spending, isLoading, isError, budgetsAreCurrent } = useBudgetsData(
+    year,
+    excludedTagIds.join(',') || undefined,
+  );
   const [actionError, setActionError] = useState<string | null>(null);
 
   const years = Array.from({ length: currentYear + 2 - FIRST_YEAR }, (_, i) => FIRST_YEAR + i);
@@ -71,6 +76,7 @@ export default function BudgetsPage() {
           </SelectField>
         }
       />
+      <ExcludeTagsFilter selectedTagIds={excludedTagIds} onChange={setExcludedTagIds} />
       {content()}
       {actionError && (
         <div className="sticky-notice">

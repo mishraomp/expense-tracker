@@ -97,6 +97,7 @@ export interface ExpenseListQuery {
   sortBy?: string[];
   itemName?: string; // Filter expenses that have items containing this name
   tagIds?: string[]; // Filter expenses that have any of these tags
+  excludeTagIds?: string[]; // Leave out expenses that have any of these tags
 }
 
 export interface ExpenseTotals {

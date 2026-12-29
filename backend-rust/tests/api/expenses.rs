@@ -157,6 +157,24 @@ async fn find_all_pages_filters_and_counts_attachments() {
 }
 
 #[tokio::test]
+async fn find_all_leaves_out_excluded_tags() {
+    let api = Api::new().await;
+    let summary = async |query: &str| api.get(&format!("/expenses?pageSize=100{query}")).await.body["summary"].clone();
+    let count = |s: &Value| s["count"].as_i64().unwrap();
+    let total = |s: &Value| s["totalAmount"].to_string().trim_matches('"').parse::<f64>().unwrap();
+    let all = summary("").await;
+    let tagged = summary(&format!("&tagIds={COSTCO}")).await;
+    let rest = summary(&format!("&excludeTagIds={COSTCO}")).await;
+    assert!(count(&tagged) > 0);
+    // Everything without the tag stays, expenses with no tag at all included.
+    assert_eq!(count(&rest), count(&all) - count(&tagged), "{all} {tagged} {rest}");
+    assert!((total(&rest) - (total(&all) - total(&tagged))).abs() < 0.001, "{all} {tagged} {rest}");
+    // Excluding wins over including the same tag.
+    assert_eq!(count(&summary(&format!("&tagIds={COSTCO}&excludeTagIds={COSTCO}")).await), 0);
+    assert_eq!(api.get("/expenses?excludeTagIds=nope").await.status, 400);
+}
+
+#[tokio::test]
 async fn find_one_includes_attachments() {
     let api = Api::new().await;
     let body = api.get(&format!("/expenses/{}", expense(25))).await.body;

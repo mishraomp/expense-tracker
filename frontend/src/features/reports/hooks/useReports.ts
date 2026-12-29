@@ -111,7 +111,11 @@ export const useTotalBudget = (query: { startDate: string; endDate: string }) =>
 /**
  * Hook to fetch expenses against budgeted categories for a date range.
  */
-export const useBudgetedExpenses = (query: { startDate: string; endDate: string }) => {
+export const useBudgetedExpenses = (query: {
+  startDate: string;
+  endDate: string;
+  excludeTagIds?: string;
+}) => {
   return useQuery({
     queryKey: ['reports', 'budgets', 'expenses', query],
     queryFn: () => reportsApi.getBudgetedExpenses(query),

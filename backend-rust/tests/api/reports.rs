@@ -18,7 +18,7 @@ fn row<'a>(list: &'a Value, key: &str, id: &str) -> &'a Value {
 /// The sum that PostgreSQL gets for the same filter.
 async fn spent(api: &Api, filter: &str) -> f64 {
     let sql = format!(
-        "SELECT sum(amount) FROM expenses
+        "SELECT coalesce(sum(amount), 0) FROM expenses
          WHERE deleted_at IS NULL AND user_id = '{ALICE}' AND date BETWEEN '2026-12-01' AND '2026-12-31' AND {filter}"
     );
     api.value(&sql).await.parse().unwrap()
@@ -98,4 +98,75 @@ async fn income_vs_expense() {
     assert_eq!(body["incomeByMonth"].as_array().unwrap().len(), 1);
     assert_eq!(body["incomeByMonth"][0]["month"], json!("2026-12"));
     assert!(!body["expensesBySubcategoryByMonth"].as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn reports_leave_out_excluded_tags() {
+    let api = Api::new().await;
+    let cents = |amount: f64| (amount * 100.0).round() as i64;
+    let food = |body: &Value| row(body, "category_id", FOOD).clone();
+    let total = |list: &Value, key: &str| list.as_array().unwrap().iter().map(|r| cents(number(&r[key]))).sum::<i64>();
+    let tagged = format!("id IN (SELECT expense_id FROM expense_tags WHERE tag_id = '{COSTCO}')");
+    let untagged = "id NOT IN (SELECT expense_id FROM expense_tags)";
+    let gone = spent(&api, &tagged).await;
+    let left = spent(&api, "true").await - gone;
+    assert!(gone > 0.0);
+    // The expenses with no tag at all must stay.
+    assert!(spent(&api, untagged).await > 0.0);
+    // A line item of a tagged expense goes with it.
+    api.sql(&format!(
+        "INSERT INTO expense_items (expense_id, name, amount, category_id, subcategory_id)
+         SELECT id, 'tagged item', 1, category_id, subcategory_id FROM expenses WHERE deleted_at IS NULL
+           AND date BETWEEN '2026-12-01' AND '2026-12-31' AND {tagged} LIMIT 1"
+    ))
+    .await;
+    // The subcategory reports only count expenses that have a subcategory.
+    let filed = spent(&api, &format!("subcategory_id IS NOT NULL AND NOT ({tagged})")).await;
+    let exclude = format!("{DECEMBER}&excludeTagIds={COSTCO}");
+
+    let body = report(&api, &format!("spending-over-time?interval=month&{exclude}")).await;
+    assert_eq!(total(&body["data"], "amount"), cents(left), "{body}");
+    let body = report(&api, &format!("spending-by-category?{exclude}")).await;
+    assert_eq!(total(&body, "amount"), cents(left), "{body}");
+    let body = report(&api, &format!("spending-by-subcategory?{exclude}")).await;
+    assert_eq!(total(&body, "amount"), cents(filed), "{body}");
+    let body = report(&api, &format!("spending-by-category-tags?{exclude}&tagIds={COSTCO},{WEEKLY}")).await;
+    assert!(body["data"].as_array().unwrap().iter().all(|e| !e["tags"].to_string().contains(COSTCO)), "{body}");
+
+    let body = report(&api, &format!("income-vs-expense?{exclude}")).await;
+    assert_eq!(body["totalIncome"], 5000);
+    assert_eq!(cents(number(&body["totalExpenses"])), cents(left), "{body}");
+    assert_eq!(cents(number(&body["incomeByMonth"][0]["expenses"])), cents(left), "{body}");
+    assert_eq!(total(&body["expensesBySubcategoryByMonth"], "amount"), cents(filed), "{body}");
+
+    let items = api.value("SELECT subcategory_id::text FROM expense_items WHERE name = 'tagged item'").await;
+    let body = report(&api, &format!("subcategory/{items}/items?{exclude}")).await;
+    assert!(!body.to_string().contains("tagged item"), "{body}");
+
+    let budgeted = |body: Value| number(&body["budgetedExpenses"]);
+    let all = budgeted(report(&api, &format!("budgets/expenses?{DECEMBER}")).await);
+    assert!(budgeted(report(&api, &format!("budgets/expenses?{exclude}")).await) < all);
+
+    // A budget that only the tagged spending breaks is no longer over.
+    api.sql("DELETE FROM budgets").await;
+    let in_food = spent(&api, &format!("category_id = '{FOOD}'")).await;
+    let food_left = spent(&api, &format!("category_id = '{FOOD}' AND NOT ({tagged})")).await;
+    assert!(food_left < in_food);
+    api.sql(&format!("INSERT INTO budgets (amount, start_date, end_date, category_id) VALUES ({food_left} + 0.01, '2026-12-01', '2026-12-31', '{FOOD}')"))
+        .await;
+    let before = food(&report(&api, &format!("budgets/categories?{DECEMBER}")).await);
+    assert_eq!(before["is_over_budget"], true, "{before}");
+    let after = food(&report(&api, &format!("budgets/categories?{exclude}")).await);
+    assert_eq!(number(&after["total_spent"]), food_left, "{after}");
+    assert_eq!(after["is_over_budget"], false, "{after}");
+    assert_eq!(number(&after["over_budget_amount"]), 0.0);
+    api.sql(&format!("INSERT INTO budgets (amount, start_date, end_date, subcategory_id) VALUES (500, '2026-12-01', '2026-12-31', '{GROCERIES}')"))
+        .await;
+    let body = report(&api, &format!("budgets/subcategories?{exclude}")).await;
+    let kept = spent(&api, &format!("subcategory_id = '{GROCERIES}' AND NOT ({tagged})")).await;
+    assert_eq!(number(&row(&body, "subcategory_id", GROCERIES)["total_spent"]), kept);
+
+    // A report that does not apply the filter must refuse it, not ignore it.
+    assert_eq!(api.get(&format!("/reports/budget-vs-actual?{exclude}")).await.status, 400);
+    assert_eq!(api.get("/reports/budgets/categories?excludeTagIds=nope").await.status, 400);
 }

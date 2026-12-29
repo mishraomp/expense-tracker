@@ -47,6 +47,7 @@ let subcategorySpending: object[];
 const answer = async (url: string, config?: { params?: Params }) => {
   const { startDate, endDate } = config?.params ?? {};
   const data: Record<string, () => object[]> = {
+    '/tags': () => [{ id: 't1', name: 'bought-in-2026', colorCode: '#FB8C00' }],
     '/categories': () => categories,
     '/subcategories': () => [{ id: 's1', name: 'Produce', categoryId: 'c1' }],
     '/reports/budgets/categories': () => categoryBudgets,
@@ -123,6 +124,31 @@ describe('BudgetsPage', () => {
     expect(screen.getByRole('progressbar', { name: 'Groceries March 2026' })).toHaveAttribute(
       'aria-valuenow',
       '100',
+    );
+  });
+
+  it('leaves an excluded tag out of the spending, not out of the budgets', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const paramsFor = (path: string) =>
+      vi
+        .mocked(api.get)
+        .mock.calls.filter(([url]) => url === path)
+        .map(([, config]) => config?.params);
+
+    await user.click(await screen.findByRole('combobox', { name: 'Exclude tags' }));
+    await user.click(await screen.findByRole('option', { name: /bought-in-2026/ }));
+
+    await vi.waitFor(() =>
+      expect(paramsFor('/reports/spending-by-category').at(-1)).toMatchObject({
+        excludeTagIds: 't1',
+      }),
+    );
+    expect(paramsFor('/reports/spending-by-subcategory').at(-1)).toMatchObject({
+      excludeTagIds: 't1',
+    });
+    paramsFor('/reports/budgets/categories').forEach((params) =>
+      expect(params).not.toHaveProperty('excludeTagIds'),
     );
   });
 
