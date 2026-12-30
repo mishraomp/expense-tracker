@@ -1,6 +1,6 @@
-import { isAxiosError } from 'axios';
 import { toast } from '@/components/ui/toast';
 import { create } from 'zustand';
+import { HttpError } from '@/services/http';
 import { queryClient } from '@/services/queryClient';
 import { endSession, getSession, startSession, type SessionUser } from '@/services/session';
 
@@ -41,7 +41,7 @@ function signedIn(user: SessionUser) {
 const signedOut = { isAuthenticated: false, userInfo: {} };
 
 function reason(err: unknown): string {
-  const message = isAxiosError(err) ? err.response?.data?.message : undefined;
+  const message = err instanceof HttpError ? err.response.data?.message : undefined;
   return typeof message === 'string' ? message : 'The server does not answer. Try again.';
 }
 
@@ -60,7 +60,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     try {
       set(signedIn(await getSession()));
     } catch (err) {
-      const notSignedIn = isAxiosError(err) && err.response?.status === 401;
+      const notSignedIn = err instanceof HttpError && err.response.status === 401;
       set({ ...signedOut, error: notSignedIn ? null : reason(err) });
     }
     set({ isInitialized: true });

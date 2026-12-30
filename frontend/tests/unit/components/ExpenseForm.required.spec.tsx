@@ -26,11 +26,6 @@ vi.mock('../../../src/features/expenses/api/tagApi', () => ({
   useTags: () => ({ data: [{ id: 't1', name: 'Costco' }], isLoading: false }),
   useCreateTag: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-vi.mock('../../../src/stores/drive', () => ({
-  useDriveStore: () => ({ connected: false, checkStatus: async () => {} }),
-}));
-vi.mock('../../../src/services/api', () => ({ listAttachments: async () => ({ data: [] }) }));
-vi.mock('../../../src/features/attachments/UploadWidget', () => ({ default: () => null }));
 
 beforeEach(() => {
   create.mockClear();

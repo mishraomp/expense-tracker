@@ -15,7 +15,6 @@ use crate::{
     error::{ApiError, ApiResult, created, ok},
     http::{self, Body, Query, date_field, decimal, filled, text},
     js,
-    modules::attachments,
     validate::{Field, field, validate},
 };
 
@@ -47,8 +46,8 @@ const COLUMNS: &str = "id, user_id, amount, date, source::text AS source, freque
     employer, is_recurring, created_at, updated_at";
 
 impl Income {
-    fn json(&self, attachment_count: Option<i64>) -> Value {
-        let mut out = json!({
+    fn json(&self) -> Value {
+        json!({
             "id": self.id,
             "userId": self.user_id,
             "amount": js::dec_num(self.amount),
@@ -60,11 +59,7 @@ impl Income {
             "isRecurring": self.is_recurring,
             "createdAt": js::iso(self.created_at),
             "updatedAt": js::iso(self.updated_at),
-        });
-        if let Some(n) = attachment_count {
-            out["attachmentCount"] = n.into();
-        }
-        out
+        })
     }
 }
 
@@ -177,7 +172,7 @@ async fn create(State(app): State<App>, user: User, Body(mut b): Body) -> ApiRes
         .await?;
     }
     tx.commit().await?;
-    created(income.json(None))
+    created(income.json())
 }
 
 async fn find_all(State(app): State<App>, user: User, Query(mut q): Query) -> ApiResult {
@@ -215,14 +210,7 @@ async fn find_all(State(app): State<App>, user: User, Query(mut q): Query) -> Ap
     }
     sql.push(" ORDER BY date DESC");
     let rows: Vec<Income> = sql.build_query_as().fetch_all(&app.db).await?;
-    let counts: Vec<(Uuid, i64)> = sqlx::query_as(
-        "SELECT linked_income_id, count(*) FROM attachments WHERE linked_income_id = ANY($1) AND status = 'ACTIVE' GROUP BY 1",
-    )
-    .bind(rows.iter().map(|i| i.id).collect::<Vec<_>>())
-    .fetch_all(&app.db)
-    .await?;
-    let counts: std::collections::HashMap<Uuid, i64> = counts.into_iter().collect();
-    ok(rows.iter().map(|i| i.json(Some(counts.get(&i.id).copied().unwrap_or(0)))).collect())
+    ok(rows.iter().map(Income::json).collect())
 }
 
 async fn owned(db: &PgPool, user: Uuid, id: &str) -> Result<Income, ApiError> {
@@ -237,11 +225,7 @@ async fn owned(db: &PgPool, user: Uuid, id: &str) -> Result<Income, ApiError> {
 }
 
 async fn find_one(State(app): State<App>, user: User, Path(id): Path<String>) -> ApiResult {
-    let income = owned(&app.db, user.id, &id).await?;
-    let list = attachments::list(&app.db, attachments::Record::Income, income.id).await?;
-    let mut out = income.json(Some(list.as_array().map_or(0, Vec::len) as i64));
-    out["attachments"] = list;
-    ok(out)
+    ok(owned(&app.db, user.id, &id).await?.json())
 }
 
 async fn update(State(app): State<App>, user: User, Path(id): Path<String>, Body(mut b): Body) -> ApiResult {
@@ -251,7 +235,7 @@ async fn update(State(app): State<App>, user: User, Path(id): Path<String>, Body
     let changed = ["amount", "description", "employer", "isRecurring"].iter().any(|k| b.contains_key(*k))
         || ["date", "source", "frequency"].iter().any(|k| filled(&b, k).is_some());
     if !changed {
-        return ok(old.json(None));
+        return ok(old.json());
     }
     let mut sql = QueryBuilder::<Postgres>::new("UPDATE incomes SET updated_at = now()");
     if b.contains_key("amount") {
@@ -277,7 +261,7 @@ async fn update(State(app): State<App>, user: User, Path(id): Path<String>, Body
     }
     sql.push(" WHERE id = ").push_bind(old.id).push(format!(" RETURNING {COLUMNS}"));
     let income: Income = sql.build_query_as().fetch_one(&app.db).await?;
-    ok(income.json(None))
+    ok(income.json())
 }
 
 async fn remove(State(app): State<App>, user: User, Path(id): Path<String>) -> ApiResult {

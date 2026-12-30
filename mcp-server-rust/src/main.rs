@@ -41,12 +41,12 @@ async fn run(command: &str) -> Result<(), String> {
         "stdio" => {
             load_env()?;
             eprintln!("[expense-tracker-mcp] Serving via stdio.");
-            stdio::serve(Source::openapi(), tokio::io::stdin(), std::io::stdout()).await;
+            stdio::serve(Source::openapi(), tokio::io::stdin(), tokio::io::stdout()).await;
             Ok(())
         }
         // Claude Desktop passes the settings as environment variables, so there is no .env file.
         "extension" => {
-            stdio::serve(Source::curated(), tokio::io::stdin(), std::io::stdout()).await;
+            stdio::serve(Source::curated(), tokio::io::stdin(), tokio::io::stdout()).await;
             Ok(())
         }
         "http" => {

@@ -114,25 +114,11 @@ pub fn config() -> Config {
     Config {
         port: 0,
         production: false,
-        cors_origin: "http://localhost:5173".into(),
         frontend_path: "no-frontend".into(),
         upload_dir: std::env::temp_dir().join("expense-tracker-rust-tests"),
         cookie_secure: false,
         bypass_secret: Some(SECRET.into()),
         bypass_email: Some("alice@example.com".into()),
-        encryption_key: Some("test-key".into()),
-        attachment_max_per_record: 5,
-        attachment_max_bytes: 5_242_880,
-        google: GoogleConfig {
-            client_id: Some("client".into()),
-            client_secret: Some("secret".into()),
-            redirect_uri: Some("http://localhost:5173/oauth/callback".into()),
-            root_folder: "ExpenseTracker".into(),
-            // Nothing listens here: a test that needs Google starts a mock server.
-            oauth_base: "http://127.0.0.1:1".into(),
-            api_base: "http://127.0.0.1:1".into(),
-        },
-        cron_enabled: false,
     }
 }
 

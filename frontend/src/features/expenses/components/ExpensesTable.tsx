@@ -418,17 +418,6 @@ export default function ExpensesTable({
             );
           },
         }),
-        columnHelper.accessor('attachmentCount', {
-          header: 'Att',
-          cell: (info) => {
-            const count = info.getValue() as number | undefined;
-            return (
-              <span className="nowrap text-subtle" title="Active attachments">
-                <i className="bi bi-paperclip" aria-hidden="true" /> {count || 0}
-              </span>
-            );
-          },
-        }),
         columnHelper.accessor((row) => row.itemCount ?? row.items?.length ?? 0, {
           id: 'itemCount',
           header: 'Items',
@@ -835,11 +824,6 @@ export default function ExpensesTable({
               {itemCount > 0 && (
                 <span title={`${itemCount} line item(s)`}>
                   <i className="bi bi-list-ul" aria-hidden="true" /> {itemCount}
-                </span>
-              )}
-              {(expense.attachmentCount || 0) > 0 && (
-                <span title="Active attachments">
-                  <i className="bi bi-paperclip" aria-hidden="true" /> {expense.attachmentCount}
                 </span>
               )}
             </div>

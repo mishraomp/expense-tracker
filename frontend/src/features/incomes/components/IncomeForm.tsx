@@ -3,7 +3,6 @@ import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { DateInput } from '@astryxdesign/core/DateInput';
 import type { ISODateString } from '@astryxdesign/core/Calendar';
 import { Grid } from '@astryxdesign/core/Grid';
-import { Heading } from '@astryxdesign/core/Heading';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
@@ -12,7 +11,6 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { useState } from 'react';
 import type { CreateIncomeRequest, IncomeSource, IncomeFrequency } from '../types/income.types';
 import { toYYYYMMDD } from '@/services/date';
-import UploadWidget from '../../attachments/UploadWidget';
 
 const SOURCES = [
   { value: 'salary', label: 'Salary' },
@@ -51,15 +49,13 @@ export function IncomeForm({ onSubmit, onCancel, initialData }: IncomeFormProps)
     numberOfRecurrences: initialData?.numberOfRecurrences || 12,
   });
   const [showErrors, setShowErrors] = useState(false);
-  const [savedIncomeId, setSavedIncomeId] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const missing = !(formData.amount > 0) || !formData.date;
     setShowErrors(missing);
     if (missing) return;
-    const result = await onSubmit(formData);
-    setSavedIncomeId(result.id);
+    await onSubmit(formData);
   };
 
   return (
@@ -140,19 +136,6 @@ export function IncomeForm({ onSubmit, onCancel, initialData }: IncomeFormProps)
           <Button label="Cancel" variant="secondary" onClick={onCancel} />
           <Button label="Save Income" type="submit" variant="primary" />
         </HStack>
-
-        {savedIncomeId && (
-          <VStack gap={2}>
-            <Heading level={3}>Attachments</Heading>
-            <UploadWidget
-              recordType="income"
-              recordId={savedIncomeId}
-              onUploadComplete={() => {
-                // Optionally refresh income data or show success message
-              }}
-            />
-          </VStack>
-        )}
       </VStack>
     </form>
   );

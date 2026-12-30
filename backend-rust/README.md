@@ -1,6 +1,6 @@
 # Expense Tracker API (Rust)
 
-The API of the expense tracker, written with axum and sqlx. It checks the password itself. It also serves the built frontend. It started as a port of a NestJS service; the plan and the known differences are in [`../specs/rust-migration-plan.md`](../specs/rust-migration-plan.md).
+The API of the expense tracker, written with axum and sqlx. It checks the password itself. It also serves the built frontend.
 
 ## Run
 
@@ -13,7 +13,6 @@ It reads `backend-rust/.env` and the shell. Variables in the shell win. Port 300
 | Variable | Default | Purpose |
 |---|---|---|
 | `COOKIE_SECURE` | off | `true` limits the session cookie to HTTPS. Set it when the app is not on localhost. |
-| `ENABLE_CRON_JOBS` | off | `true` deletes expired removed attachments once a day. |
 
 The database schema still comes from the Flyway migrations in `migrations/`. The program does not change the schema.
 
@@ -42,7 +41,7 @@ podman run -d --name expense-test-db -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:
 cargo test
 ```
 
-`TEST_DATABASE_URL` selects a different server. The default is the one above. Google Drive is replaced by a mock server.
+`TEST_DATABASE_URL` selects a different server. The default is the one above.
 
 ```powershell
 cargo clippy --all-targets

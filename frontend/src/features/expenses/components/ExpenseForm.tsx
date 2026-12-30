@@ -1,9 +1,6 @@
-import { Badge } from '@astryxdesign/core/Badge';
-import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
-import { Spinner } from '@astryxdesign/core/Spinner';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import type { CreateExpenseInput, Expense } from '../types/expense.types';
 import type { CreateExpenseItemInput } from '../types/expense-item.types';
@@ -12,10 +9,6 @@ import { useExpenseItems } from '../api/expenseItemApi';
 import { useCategories } from '../api/categoryApi';
 import { useTags, useCreateTag } from '../api/tagApi';
 import SubcategorySelector from '../../subcategories/components/SubcategorySelector';
-import UploadWidget from '../../attachments/UploadWidget';
-import { useDriveStore } from '@/stores/drive';
-import AttachmentList from '../../attachments/AttachmentList';
-import { listAttachments } from '@/services/api';
 import ExpenseItemForm from './ExpenseItemForm';
 import ExpenseItemList from './ExpenseItemList';
 import ExpenseItemsManager from './ExpenseItemsManager';
@@ -35,7 +28,6 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
     reset,
     watch,
     setValue,
-    getValues,
   } = useForm<CreateExpenseInput>({
     // Use local date (YYYY-MM-DD) instead of UTC to avoid off-by-one
     defaultValues: {
@@ -65,58 +57,10 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
   const [isRecurring, setIsRecurring] = useState(false);
   const [showItems, setShowItems] = useState(false);
   const [showLineItemsPanel, setShowLineItemsPanel] = useState(false); // For edit mode
-  const [showAttachmentsPanel, setShowAttachmentsPanel] = useState(false); // Always collapsed by default
   const [items, setItems] = useState<CreateExpenseItemInput[]>([]);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [tagsMissing, setTagsMissing] = useState(false);
-  const [savedExpenseId, setSavedExpenseId] = useState<string | null>(null);
-  const [attachments, setAttachments] = useState<
-    Array<{
-      id: string;
-      originalFilename: string;
-      mimeType: string;
-      sizeBytes: number;
-      webViewLink: string;
-      status: string;
-      createdAt: string;
-    }>
-  >([]);
-  const [attachmentsLoading, setAttachmentsLoading] = useState(false);
-  const [attachmentsError, setAttachmentsError] = useState<string | null>(null);
-
-  const fetchAttachments = useCallback(async () => {
-    if (!savedExpenseId) return;
-    setAttachmentsLoading(true);
-    setAttachmentsError(null);
-    try {
-      const resp = await listAttachments('expense', savedExpenseId);
-      // API returns array directly
-      setAttachments(resp.data);
-    } catch (e) {
-      const err = e as Error & { response?: { data?: { message?: string } } };
-      setAttachmentsError(
-        err.response?.data?.message || err.message || 'Failed to load attachments',
-      );
-    } finally {
-      setAttachmentsLoading(false);
-    }
-  }, [savedExpenseId]);
-
   const isEditMode = !!expense;
-  // Drive OAuth state
-  const {
-    connected: driveConnected,
-    connecting: driveConnecting,
-    error: driveError,
-    checkStatus: checkDriveStatus,
-    beginConnect: beginDriveConnect,
-    revoke: revokeDrive,
-  } = useDriveStore();
-
-  useEffect(() => {
-    void checkDriveStatus();
-  }, [checkDriveStatus]);
-
   // Reset form when expense prop changes (edit mode)
   useEffect(() => {
     if (expense) {
@@ -143,10 +87,8 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
       setIsRecurring(false);
       setShowItems(false);
       // Don't set showLineItemsPanel here - let the effect below handle it based on items
-      setShowAttachmentsPanel(false); // Keep attachments collapsed
       setItems([]);
       setSelectedTagIds(expense.tags?.map((t) => t.id) || []);
-      setSavedExpenseId(expense.id); // Show upload section for existing expense
     } else {
       const d = new Date();
       const y = d.getFullYear();
@@ -156,17 +98,10 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
       setIsRecurring(false);
       setShowItems(false);
       setShowLineItemsPanel(false);
-      setShowAttachmentsPanel(false);
       setItems([]);
       setSelectedTagIds([]);
-      setSavedExpenseId(null);
     }
   }, [expense, reset]);
-
-  // Fetch attachments whenever we enter edit mode or a new expense is created/saved
-  useEffect(() => {
-    void fetchAttachments();
-  }, [fetchAttachments]);
 
   // Expand line items panel in edit mode only if there are items
   useEffect(() => {
@@ -202,7 +137,6 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
           id: expense.id,
           data: { ...data, tagIds: selectedTagIds },
         });
-        setSavedExpenseId(expense.id);
       } else {
         const submitData = {
           ...data,
@@ -212,13 +146,11 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
           items: items.length > 0 ? items : undefined,
           tagIds: selectedTagIds,
         };
-        const result = await createExpense.mutateAsync(submitData);
-        setSavedExpenseId(result.id); // Show upload section after successful create
+        await createExpense.mutateAsync(submitData);
         setItems([]); // Clear items after successful create
         setShowItems(false);
         setSelectedTagIds([]); // Clear tags after successful create
       }
-      // Don't reset form here - keep it populated to allow uploads
       onSuccess?.();
       // Error toast is handled in the mutation
     } finally {
@@ -228,7 +160,6 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
 
   const handleCancel = () => {
     reset();
-    setSavedExpenseId(null);
     setItems([]);
     setShowItems(false);
     setSelectedTagIds([]);
@@ -655,115 +586,6 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
           </div>
         </div>
       </form>
-
-      {/* Attachments Section - Collapsible, always collapsed by default */}
-      <div className="section">
-        <button
-          type="button"
-          className="disclosure"
-          onClick={() => setShowAttachmentsPanel(!showAttachmentsPanel)}
-          aria-expanded={showAttachmentsPanel}
-          aria-controls="attachmentsPanel"
-        >
-          <i
-            className={`bi bi-chevron-${showAttachmentsPanel ? 'down' : 'right'}`}
-            aria-hidden="true"
-          />
-          <span className="strong">Attachments</span>
-          {attachments.length > 0 && <Badge label={String(attachments.length)} />}
-        </button>
-
-        {showAttachmentsPanel && (
-          <div id="attachmentsPanel">
-            <div aria-live="polite">
-              {driveConnected ? (
-                <HStack gap={2} vAlign="center">
-                  <Badge variant="success" label="Drive Connected" />
-                  <Button
-                    label="Disconnect"
-                    variant="secondary"
-                    size="sm"
-                    isDisabled={driveConnecting}
-                    onClick={() => revokeDrive()}
-                  />
-                </HStack>
-              ) : (
-                <HStack gap={2} vAlign="center" wrap="wrap">
-                  <Badge label="Drive Not Connected" />
-                  <Button
-                    label={driveConnecting ? 'Connecting...' : 'Connect Google Drive'}
-                    variant="secondary"
-                    size="sm"
-                    isDisabled={driveConnecting}
-                    onClick={() => beginDriveConnect()}
-                  />
-                  {driveError && (
-                    <small className="text-over" role="alert">
-                      {driveError}
-                    </small>
-                  )}
-                </HStack>
-              )}
-            </div>
-            {!savedExpenseId && (
-              <Banner status="info" title="Save the expense first to enable attachments." />
-            )}
-            <UploadWidget
-              recordType="expense"
-              recordId={savedExpenseId || undefined}
-              getOrCreateRecordId={async () => {
-                // Attempt to create the expense if not yet saved using current form values
-                const values = getValues();
-                if (
-                  !savedExpenseId &&
-                  (!values.amount ||
-                    !values.date ||
-                    !values.categoryId ||
-                    !values.subcategoryId ||
-                    !values.description?.trim() ||
-                    selectedTagIds.length === 0)
-                ) {
-                  throw new Error('Fill in all required fields before adding attachments');
-                }
-                if (!savedExpenseId) {
-                  const submitData = {
-                    ...values,
-                    recurring: isRecurring,
-                    recurrenceFrequency: isRecurring ? values.recurrenceFrequency : undefined,
-                    numberOfRecurrences: isRecurring ? values.numberOfRecurrences : undefined,
-                    tagIds: selectedTagIds,
-                  } as CreateExpenseInput;
-                  const result = await createExpense.mutateAsync(submitData);
-                  setSavedExpenseId(result.id);
-                  // Newly created -> fetch attachments (will be empty but sets baseline)
-                  void fetchAttachments();
-                  return result.id;
-                }
-                return savedExpenseId;
-              }}
-              onUploadComplete={() => {
-                // Refresh list after successful uploads
-                void fetchAttachments();
-              }}
-            />
-            {savedExpenseId && (
-              <VStack gap={2}>
-                {attachmentsLoading && <Spinner size="sm" label="Loading attachments..." />}
-                {attachmentsError && (
-                  <Banner role="alert" status="error" title={attachmentsError} />
-                )}
-                {!attachmentsLoading && !attachmentsError && (
-                  <AttachmentList
-                    attachments={attachments}
-                    onRefresh={() => fetchAttachments()}
-                    showActions
-                  />
-                )}
-              </VStack>
-            )}
-          </div>
-        )}
-      </div>
     </VStack>
   );
 }

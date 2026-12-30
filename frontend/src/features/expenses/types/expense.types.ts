@@ -28,7 +28,6 @@ export interface Expense {
   updatedAt: string;
   category?: Category;
   subcategory?: { id: string; name: string };
-  attachmentCount?: number; // number of active attachments
   items?: ExpenseItem[]; // expense line items
   itemCount?: number; // count of items (for list views)
   tags?: TagInfo[]; // associated tags
@@ -98,12 +97,4 @@ export interface ExpenseListQuery {
   itemName?: string; // Filter expenses that have items containing this name
   tagIds?: string[]; // Filter expenses that have any of these tags
   excludeTagIds?: string[]; // Leave out expenses that have any of these tags
-}
-
-export interface ExpenseTotals {
-  total: number;
-  count: number;
-  budgetAmount?: number;
-  budgetPeriod?: 'monthly' | 'annual';
-  budgetSource?: 'subcategory' | 'category';
 }

@@ -1,91 +1,66 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import api, {
-  uploadAttachment,
-  listAttachments,
-  replaceAttachment,
-  removeAttachment,
-  startBulkImport,
-  getBulkJobStatus,
-  getOrphans,
-  exchangeDriveCode,
-  getDriveAuthorizeUrl,
-  getDriveStatus,
-  revokeDriveAccess,
-} from '@/services/api';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import api from '@/services/api';
+import { HttpError } from '@/services/http';
+import { useAuthStore } from '@/stores/auth';
 
-describe('api service', () => {
+const answer = (status: number, body: unknown) =>
+  new Response(body === null ? null : JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  });
+
+describe('api client', () => {
+  const fetched = vi.fn();
+  const login = vi.fn();
+
   beforeEach(() => {
-    // ensure we can spy on api instance methods
-    vi.restoreAllMocks();
+    vi.resetAllMocks();
+    vi.stubGlobal('fetch', fetched);
+    useAuthStore.setState({ login });
   });
 
-  it('uploadAttachment calls post', async () => {
-    const spy = vi.spyOn(api, 'post').mockResolvedValueOnce({ data: {} } as any);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('adds the parameters that have a value', async () => {
+    fetched.mockResolvedValue(answer(200, [1]));
+    const { data } = await api.get('/tags', { params: { a: 'x y', b: undefined, c: 0 } });
+    expect(data).toEqual([1]);
+    expect(fetched.mock.calls[0][0]).toBe('/api/v1/tags?a=x+y&c=0');
+  });
+
+  it('sends an object as JSON', async () => {
+    fetched.mockResolvedValue(answer(201, { id: '1' }));
+    await api.post('import/x', { a: 1 });
+    expect(fetched).toHaveBeenCalledWith('/api/v1/import/x', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"a":1}',
+    });
+  });
+
+  it('leaves the content type of a form to the browser', async () => {
+    fetched.mockResolvedValue(answer(200, {}));
     const form = new FormData();
-    await uploadAttachment(form);
-    expect(spy).toHaveBeenCalledWith('/attachments', form, expect.any(Object));
+    await api.post('/import/upload', form);
+    expect(fetched.mock.calls[0][1]).toMatchObject({ headers: undefined, body: form });
   });
 
-  it('listAttachments calls get', async () => {
-    const spy = vi.spyOn(api, 'get').mockResolvedValueOnce({ data: { data: [] } } as any);
-    await listAttachments('expense', 'e1');
-    expect(spy).toHaveBeenCalledWith('/attachments/records/expense/e1/attachments');
+  it('takes an answer with no body', async () => {
+    fetched.mockResolvedValue(answer(204, null));
+    expect((await api.delete('/tags/1')).data).toBe('');
   });
 
-  it('replaceAttachment adds checksum when provided', async () => {
-    const spy = vi.spyOn(api, 'put').mockResolvedValueOnce({ data: {} } as any);
-    const file = new File(['a'], 'a.png');
-    await replaceAttachment('att-1', file, 'chk');
-    expect(spy).toHaveBeenCalled();
+  it('shows the sign-in page on 401', async () => {
+    fetched.mockResolvedValue(answer(401, { message: 'Not signed in' }));
+    await expect(api.get('/tags')).rejects.toBeInstanceOf(HttpError);
+    expect(login).toHaveBeenCalled();
   });
 
-  it('removeAttachment calls delete', async () => {
-    const spy = vi.spyOn(api, 'delete').mockResolvedValueOnce({ data: {} } as any);
-    await removeAttachment('att-1');
-    expect(spy).toHaveBeenCalledWith('/attachments/att-1');
-  });
-
-  it('startBulkImport posts and returns data', async () => {
-    const spy = vi
-      .spyOn(api, 'post')
-      .mockResolvedValueOnce({ data: { data: { jobId: 'j1' } } } as any);
-    const f = new File(['a'], 'a.txt');
-    const res = await startBulkImport('expense', [f], ['e1']);
-    expect(spy).toHaveBeenCalled();
-    expect(res.jobId).toBe('j1');
-  });
-
-  it('getBulkJobStatus calls get and returns job data', async () => {
-    const spy = vi.spyOn(api, 'get').mockResolvedValueOnce({ data: { data: { id: 'j1' } } } as any);
-    const res = await getBulkJobStatus('j1');
-    expect(spy).toHaveBeenCalledWith('/attachments/bulk/j1');
-    expect(res.id).toBe('j1');
-  });
-
-  it('getOrphans queries and returns list', async () => {
-    const spy = vi
-      .spyOn(api, 'get')
-      .mockResolvedValueOnce({ data: { data: { orphans: [1] } } } as any);
-    const out = await getOrphans();
-    expect(spy).toHaveBeenCalled();
-    expect(out.length).toBeGreaterThan(0);
-  });
-
-  it('drive authorize & status', async () => {
-    vi.spyOn(api, 'get').mockResolvedValueOnce({ data: { url: 'http://x' } } as any);
-    const url = await getDriveAuthorizeUrl();
-    expect(url).toBe('http://x');
-    vi.spyOn(api, 'get').mockResolvedValueOnce({ data: { connected: true } } as any);
-    const status = await getDriveStatus();
-    expect(status).toBe(true);
-    vi.spyOn(api, 'delete').mockResolvedValueOnce({ data: { success: true } } as any);
-    const revoked = await revokeDriveAccess();
-    expect(revoked).toBe(true);
-  });
-
-  it('exchangeDriveCode calls post', async () => {
-    const spy = vi.spyOn(api, 'post').mockResolvedValueOnce({ data: { data: {} } } as any);
-    await exchangeDriveCode('code');
-    expect(spy).toHaveBeenCalledWith('/drive/oauth/exchange', { code: 'code' });
+  it('keeps the session on other errors, and passes the message on', async () => {
+    fetched.mockResolvedValue(answer(403, { message: 'No' }));
+    await expect(api.get('/tags')).rejects.toMatchObject({
+      response: { status: 403, data: { message: 'No' } },
+    });
+    expect(login).not.toHaveBeenCalled();
   });
 });

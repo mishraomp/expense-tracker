@@ -1,6 +1,6 @@
 # Expense Tracker MCP server (Rust)
 
-The MCP server of the expense tracker. It started as a port of a TypeScript server; the plan and the known differences are in [`../specs/rust-migration-plan.md`](../specs/rust-migration-plan.md).
+The MCP server of the expense tracker. The protocol and both transports come from the official Rust SDK, `rmcp`.
 
 There is one program with four commands:
 
@@ -57,8 +57,8 @@ The tests use a mock API. `tests/fixtures/*-tools.json` hold the expected tool l
 
 | Path | Content |
 |---|---|
-| `src/protocol.rs` | JSON-RPC messages and MCP methods, for protocol 2025-11-25 and older and for 2026-07-28 |
-| `src/stdio.rs`, `src/http.rs` | The two transports |
+| `src/protocol.rs` | Where the tools come from, and the handler the SDK calls to list and run them |
+| `src/stdio.rs`, `src/http.rs` | The two transports; `http.rs` checks the host and origin of each request |
 | `src/openapi.rs`, `src/curated.rs` | The two tool sets |
 | `src/schema.rs` | Argument checks and JSON Schema |
 | `src/api_client.rs`, `src/category_lookup.rs` | Calls to the API |

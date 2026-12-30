@@ -144,7 +144,7 @@ async fn totals_use_the_most_specific_budget() {
 }
 
 #[tokio::test]
-async fn find_all_pages_filters_and_counts_attachments() {
+async fn find_all_pages_and_filters() {
     let api = Api::new().await;
     let page = api.get("/expenses?page=2&pageSize=10").await.body;
     assert_eq!(page["data"].as_array().unwrap().len(), 10);
@@ -152,8 +152,6 @@ async fn find_all_pages_filters_and_counts_attachments() {
     let dates: Vec<&str> = month["data"].as_array().unwrap().iter().map(|e| e["date"].as_str().unwrap()).collect();
     assert_eq!(dates.len(), 5);
     assert!(dates.iter().all(|d| d.starts_with("2026-09")));
-    let day = api.get("/expenses?startDate=2026-12-12&endDate=2026-12-12").await.body;
-    assert_eq!((&day["data"][0]["id"], &day["data"][0]["attachmentCount"]), (&json!(expense(25)), &json!(1)), "{day}");
 }
 
 #[tokio::test]
@@ -172,14 +170,6 @@ async fn find_all_leaves_out_excluded_tags() {
     // Excluding wins over including the same tag.
     assert_eq!(count(&summary(&format!("&tagIds={COSTCO}&excludeTagIds={COSTCO}")).await), 0);
     assert_eq!(api.get("/expenses?excludeTagIds=nope").await.status, 400);
-}
-
-#[tokio::test]
-async fn find_one_includes_attachments() {
-    let api = Api::new().await;
-    let body = api.get(&format!("/expenses/{}", expense(25))).await.body;
-    assert_eq!(body["attachments"][0]["originalFilename"], "receipt.pdf");
-    assert_eq!(body["attachments"].as_array().unwrap().len(), 1);
 }
 
 #[tokio::test]

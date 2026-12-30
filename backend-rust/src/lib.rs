@@ -3,13 +3,11 @@
 pub mod auth;
 pub mod budgets;
 pub mod config;
-pub mod cron;
 pub mod csv;
 pub mod error;
 pub mod http;
 pub mod js;
 pub mod modules;
-pub mod multipart;
 pub mod validate;
 
 use std::sync::Arc;
@@ -20,15 +18,13 @@ use sqlx::PgPool;
 pub struct AppState {
     pub db: PgPool,
     pub cfg: config::Config,
-    pub http: reqwest::Client,
     pub sign_in: auth::SignIn,
-    pub drive: modules::drive::FolderCache,
 }
 
 pub type App = Arc<AppState>;
 
 pub fn app_state(db: PgPool, cfg: config::Config) -> App {
-    Arc::new(AppState { db, cfg, http: reqwest::Client::new(), sign_in: Default::default(), drive: Default::default() })
+    Arc::new(AppState { db, cfg, sign_in: Default::default() })
 }
 
 pub fn router(app: App) -> Router {
@@ -42,10 +38,7 @@ pub fn router(app: App) -> Router {
         .merge(modules::incomes::routes())
         .merge(modules::reports::routes())
         .merge(modules::import::routes())
-        .merge(modules::export::routes())
-        .merge(modules::attachments::routes())
-        .merge(modules::bulk::routes())
-        .merge(modules::oauth::routes());
+        .merge(modules::export::routes());
     Router::new()
         .nest("/api/v1", api)
         .route("/api/docs-json", get(|| async { axum::Json(&*http::OPENAPI) }))

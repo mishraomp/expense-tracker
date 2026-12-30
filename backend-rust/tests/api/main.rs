@@ -1,6 +1,5 @@
 //! Tests of the API against a real PostgreSQL database.
 
-mod attachments;
 mod auth;
 mod budgets;
 mod categories;

@@ -1,3 +1,0 @@
-# Ignore k6 result artifacts
-*.csv
-*.json

@@ -1,5 +1,5 @@
-import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpError } from '@/services/http';
 import { queryClient } from '@/services/queryClient';
 import { endSession, getSession, startSession } from '@/services/session';
 import { useAuthStore } from '@/stores/auth';
@@ -11,11 +11,7 @@ vi.mock('@/services/session', () => ({
 }));
 
 const user = { email: 'user@example.com', name: 'User One' };
-const refused = (status: number, message: string) =>
-  new AxiosError('refused', undefined, undefined, undefined, {
-    status,
-    data: { message },
-  } as AxiosResponse);
+const refused = (status: number, message: string) => new HttpError(status, { message });
 const store = () => useAuthStore.getState();
 
 describe('auth store', () => {
@@ -44,7 +40,7 @@ describe('auth store', () => {
   });
 
   it('says so when the server does not answer', async () => {
-    vi.mocked(getSession).mockRejectedValue(new AxiosError('Network Error'));
+    vi.mocked(getSession).mockRejectedValue(new TypeError('Failed to fetch'));
     await store().init();
     expect(store().error).toContain('does not answer');
   });
@@ -72,7 +68,7 @@ describe('auth store', () => {
 
   it('stays signed in when logout fails', async () => {
     useAuthStore.setState({ isAuthenticated: true });
-    vi.mocked(endSession).mockRejectedValue(new AxiosError('Network Error'));
+    vi.mocked(endSession).mockRejectedValue(new TypeError('Failed to fetch'));
     await store().logout();
     expect(store().isAuthenticated).toBe(true);
   });
