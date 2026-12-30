@@ -2,5 +2,19 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "packageRules": [
+    {
+      "description": "Hold TypeScript below 6.1: typescript-eslint requires typescript <6.1.0. Remove this rule when typescript-eslint supports TypeScript 7.",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<6.1.0"
+    },
+    {
+      "description": "Hold sass-embedded below 2: vite 8.4 requires sass-embedded ^1.70.0. Remove this rule when vite accepts sass-embedded 2.",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["sass-embedded"],
+      "allowedVersions": "<2.0.0"
+    }
   ]
 }
