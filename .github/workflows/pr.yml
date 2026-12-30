@@ -1,0 +1,194 @@
+name: PR
+
+# Tests every pull request and merges it when all jobs pass. Forks and drafts are tested, not merged.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            backend-rust
+            mcp-server-rust
+      - name: Frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+      - name: Backend
+        working-directory: backend-rust
+        run: cargo test --locked --lib --bins
+      - name: MCP server
+        working-directory: mcp-server-rust
+        run: cargo test --locked --lib --bins
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      # Each test copies a seeded template database. Do not add POSTGRES_DB: expense_tracker,
+      # the tests refuse to run on a server that has that database.
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            backend-rust
+            mcp-server-rust
+      - name: Backend API
+        working-directory: backend-rust
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+        run: cargo test --locked --test '*'
+      - name: MCP server
+        working-directory: mcp-server-rust
+        run: cargo test --locked --test '*'
+
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: expense_tracker
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d expense_tracker"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_BASE_URL: http://localhost:3000
+      # A user that exists only in this run's database.
+      E2E_USERNAME: e2e@example.test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Run the migrations
+        run: |
+          # The same Flyway image as compose.yml, so that an update of it is tested.
+          image=$(grep -oE 'flyway/flyway:[^[:space:]]+' compose.yml)
+          docker run --rm --network host \
+            -v "$PWD/backend-rust/migrations:/flyway/sql:ro" \
+            -e FLYWAY_URL=jdbc:postgresql://localhost:5432/expense_tracker \
+            -e FLYWAY_USER=postgres \
+            -e FLYWAY_PASSWORD=postgres \
+            "$image" migrate
+
+      # The image that compose.yml deploys, so that updates of the Dockerfile are tested.
+      - name: Build the API image
+        run: docker build --build-context frontend=./frontend -t api ./backend-rust
+
+      - name: Create the mock user and start the API
+        run: |
+          password=$(openssl rand -hex 16)
+          echo "::add-mask::$password"
+          echo "E2E_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "$password" | docker run --rm -i --network host api create-user "$E2E_USERNAME"
+          docker run -d --name api --network host api
+          curl --fail --silent --retry 30 --retry-delay 1 --retry-all-errors "$E2E_BASE_URL/health"
+
+      - name: Run Playwright
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run e2e:install
+          npm run e2e:run
+
+      - name: API log
+        if: failure()
+        run: docker logs api
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7
+
+  images:
+    name: Other images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker build ./mcp-server-rust
+      - run: docker build ./docker/postgres/backup
+
+  automerge:
+    name: Merge
+    needs: [unit, integration, e2e, images]
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          # The token of a workflow is not allowed to merge a change to a workflow.
+          files=$(gh pr diff "$PR_URL" --name-only)
+          if grep -q '^\.github/workflows/' <<< "$files"; then
+            echo "::notice::This pull request changes a workflow. Merge it by hand."
+            exit 0
+          fi
+          # Merges only the commit that was tested.
+          gh pr merge "$PR_URL" --squash --match-head-commit "$HEAD_SHA"
