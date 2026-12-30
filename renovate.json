@@ -3,6 +3,9 @@
   "extends": [
     "config:recommended"
   ],
+  "description": "Renovate merges its pull requests when all checks pass. .github/workflows/pr.yml merges most of them first; Renovate covers those that change a workflow, which the workflow token cannot merge.",
+  "automerge": true,
+  "platformAutomerge": false,
   "packageRules": [
     {
       "description": "Hold TypeScript below 6.1: typescript-eslint requires typescript <6.1.0. Remove this rule when typescript-eslint supports TypeScript 7.",
