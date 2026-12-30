@@ -11,7 +11,7 @@ COPY --from=frontend src ./src
 RUN npm run build
 
 # Build
-FROM rust:1.100-slim-trixie AS build
+FROM rust:1.101-slim-trixie AS build
 
 # Copy, build release binary; see .dockerignore for exclusions
 WORKDIR /app
