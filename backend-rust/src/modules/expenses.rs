@@ -17,7 +17,6 @@ use crate::{
     http::{self, Body, Query, decimal, filled, text, uuid_field},
     js,
     modules::{
-        attachments,
         expense_items::{self, Item},
         expenses_bulk, subcategories, taxes,
     },
@@ -544,7 +543,6 @@ struct ListRow {
     category_icon: Option<String>,
     subcategory_name: Option<String>,
     tags: Option<Json<Value>>,
-    attachment_count: Option<i64>,
     item_count: Option<i64>,
 }
 
@@ -584,7 +582,6 @@ impl ListRow {
         if let (Some(id), Some(name)) = (self.subcategory_id, &self.subcategory_name) {
             out["subcategory"] = json!({ "id": id, "name": name });
         }
-        out["attachmentCount"] = self.attachment_count.into();
         out["itemCount"] = self.item_count.into();
         out["tags"] = self.tags.as_ref().map_or_else(|| json!([]), |t| t.0.clone());
         out
@@ -662,7 +659,7 @@ async fn find_all(State(app): State<App>, user: User, Query(mut q): Query) -> Ap
         "SELECT expense_id, user_id, category_id, subcategory_id, amount, date, description, source::text AS source,
          status::text AS status, merchant_name, created_at, updated_at, gst_applicable, pst_applicable, gst_amount,
          pst_amount, category_name, category_type::text AS category_type, category_color, category_icon,
-         subcategory_name, to_jsonb(tags) AS tags, attachment_count::bigint AS attachment_count,
+         subcategory_name, to_jsonb(tags) AS tags,
          item_count::bigint AS item_count",
     );
     push_filters(&mut data, user.id, &q)?;
@@ -703,9 +700,7 @@ async fn owned(db: &PgPool, user: Uuid, id: &str) -> Result<Detail, ApiError> {
 
 async fn find_one(State(app): State<App>, user: User, Path(id): Path<String>) -> ApiResult {
     let found = owned(&app.db, user.id, &id).await?;
-    let mut out = found.json();
-    out["attachments"] = attachments::list(&app.db, attachments::Record::Expense, found.expense.id).await?;
-    ok(out)
+    ok(found.json())
 }
 
 /// A truthy integer from an unvalidated query parameter.

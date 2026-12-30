@@ -223,3 +223,18 @@ async fn an_import_that_breaks_is_marked_as_failed() {
         "{session}"
     );
 }
+
+/// axum limits a body to 2 MB unless told otherwise; an import file may be larger.
+#[tokio::test]
+async fn an_upload_above_two_megabytes_is_accepted_up_to_its_limit() {
+    let api = Api::new().await;
+    let send = async |megabytes: usize| {
+        // One row, with its size in a column that the import does not read.
+        let mut csv = b"date,amount,category,description,notes\n2025-01-01,10,Utilities,Test,".to_vec();
+        csv.resize(megabytes << 20, b'x');
+        api.upload("POST", "/import/upload", ("file", "big.csv", "text/csv"), &csv, &[]).await
+    };
+    let ok = send(3).await;
+    assert!(ok.status < 300, "{}", ok.body);
+    assert_eq!(send(11).await.status, 413);
+}

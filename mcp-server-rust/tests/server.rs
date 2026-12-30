@@ -1,8 +1,7 @@
 //! Tests of the tools and of the
 //! protocol, with a mock server in place of the expense API.
 
-use std::io::Write;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use expense_tracker_mcp::api_client::ApiClient;
 use expense_tracker_mcp::category_lookup::{self as lookup, CategoryCache};
@@ -11,6 +10,7 @@ use expense_tracker_mcp::protocol::Source;
 use expense_tracker_mcp::tools::ToolSet;
 use expense_tracker_mcp::{http, openapi, stdio};
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use wiremock::matchers::{method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -236,7 +236,7 @@ async fn openapi_tools_match_the_typescript_ones() {
     let api = MockServer::start().await;
     let tools = openapi_tools(&api, &fixture(include_str!("../../backend-rust/openapi.json")));
     let expected = fixture(include_str!("fixtures/openapi-tools.json"));
-    assert_eq!(tools.len(), 58);
+    assert_eq!(tools.len(), 49);
     assert_eq!(tools.definitions().to_string(), expected.to_string());
 }
 
@@ -295,41 +295,100 @@ const TAGS_TEXT: &str = "[\n  {\n    \"id\": \"t1\",\n    \"amount\": 1\n  }\n]"
 #[tokio::test]
 async fn without_the_api_a_server_has_no_tools() {
     let api = MockServer::start().await;
-    assert!(source(&api).server().await.tools.is_empty());
-    assert_eq!(source(&small_api().await).server().await.tools.len(), 1);
+    assert!(source(&api).tools().await.is_empty());
+    assert_eq!(source(&small_api().await).tools().await.len(), 1);
 }
 
-#[derive(Clone, Default)]
-struct Output(Arc<Mutex<Vec<u8>>>);
+/// Sends `input` over stdio and returns what was written back.
+async fn stdio_exchange(source: Source, input: &[Value]) -> Vec<Value> {
+    let (mut client, server) = tokio::io::duplex(1 << 20);
+    let (read, write) = tokio::io::split(server);
+    let served = tokio::spawn(stdio::serve(source, read, write));
+    let lines: String = input.iter().map(|message| format!("{message}\n")).collect();
+    client.write_all(lines.as_bytes()).await.unwrap();
+    client.shutdown().await.unwrap();
+    let mut written = String::new();
+    client.read_to_string(&mut written).await.unwrap();
+    served.await.unwrap();
+    written.lines().map(fixture).collect()
+}
 
-impl Write for Output {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().write(bytes)
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
+fn hello() -> Value {
+    json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
 }
 
 #[tokio::test]
 async fn stdio_answers_line_by_line() {
     let api = small_api().await;
-    let hello =
-        json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}});
     let input = [
-        "not json".to_string(),
-        rpc(1, "initialize", hello).to_string(),
-        rpc(2, "ping", json!({})).to_string(),
-        rpc(3, "nope", json!({})).to_string(),
+        rpc(1, "initialize", hello()),
+        json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+        rpc(2, "ping", json!({})),
+        rpc(3, "nope", json!({})),
+        rpc(4, "tools/call", json!({"name": "tags_find_all"})),
     ];
-    let output = Output::default();
-    stdio::serve(source(&api), format!("{}\n", input.join("\n")).as_bytes(), output.clone()).await;
-    let written = String::from_utf8(output.0.lock().unwrap().clone()).unwrap();
-    let lines: Vec<Value> = written.lines().map(fixture).collect();
-    assert_eq!(lines[0]["result"]["protocolVersion"], "2025-06-18");
-    assert_eq!(lines[1], json!({"result": {}, "jsonrpc": "2.0", "id": 2}));
-    assert_eq!(lines[2]["error"], json!({"code": -32601, "message": "Method not found"}));
-    assert_eq!(lines.len(), 3);
+    let lines = stdio_exchange(source(&api), &input).await;
+    let answer = |id: u32| lines.iter().find(|line| line["id"] == id).expect("an answer");
+    assert_eq!(answer(1)["result"]["protocolVersion"], "2025-06-18");
+    assert_eq!(*answer(2), json!({"result": {}, "jsonrpc": "2.0", "id": 2}));
+    assert_eq!(answer(3)["error"]["code"], -32601);
+    let expected = json!({"content": [{"type": "text", "text": TAGS_TEXT}]});
+    assert_eq!(answer(4)["result"], expected);
+}
+
+fn envelope() -> Value {
+    json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {},
+    })
+}
+
+/// The extension serves stdio; its tools must reach the client unchanged in both generations.
+#[tokio::test]
+async fn stdio_lists_the_extension_tools_unchanged() {
+    let api = MockServer::start().await;
+    let expected = fixture(include_str!("fixtures/extension-tools.json"));
+    let legacy = [
+        rpc(1, "initialize", hello()),
+        json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+        rpc(2, "tools/list", json!({})),
+    ];
+    let modern = [rpc(2, "tools/list", json!({"_meta": envelope()}))];
+    for input in [&legacy[..], &modern[..]] {
+        let source = Source::Curated(Shared::new(client(&api)));
+        let lines = stdio_exchange(source, input).await;
+        let answer = lines.iter().find(|line| line["id"] == 2).expect("an answer");
+        assert_eq!(answer["result"]["tools"], expected, "{answer}");
+    }
+}
+
+#[tokio::test]
+async fn stdio_answers_a_discovery_probe() {
+    let api = small_api().await;
+    let lines = stdio_exchange(source(&api), &[rpc(1, "server/discover", json!({"_meta": envelope()}))]).await;
+    let result = &lines[0]["result"];
+    assert_eq!(result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "expense-tracker", "{lines:?}");
+    assert_eq!(result["capabilities"], json!({"tools": {}}));
+}
+
+#[tokio::test]
+async fn http_lists_the_openapi_tools_unchanged() {
+    let api = MockServer::start().await;
+    let document = fixture(include_str!("../../backend-rust/openapi.json"));
+    let response = ResponseTemplate::new(200).set_body_json(document);
+    Mock::given(path("/api/docs-json")).respond_with(response).mount(&api).await;
+    let url = http_server(&api).await;
+    let expected = fixture(include_str!("fixtures/openapi-tools.json"));
+    let (status, body) = post(&url, &[], &rpc(1, "tools/list", json!({}))).await;
+    assert_eq!((status, &message(&body)["result"]["tools"]), (200, &expected));
+    let headers = [("mcp-protocol-version", "2026-07-28"), ("mcp-method", "tools/list")];
+    let (status, body) = post(&url, &headers, &rpc(1, "tools/list", json!({"_meta": envelope()}))).await;
+    assert_eq!((status, &message(&body)["result"]["tools"]), (200, &expected));
+}
+
+/// The JSON-RPC message of an answer, plain or as a server-sent event.
+fn message(body: &str) -> Value {
+    let data = body.lines().filter_map(|line| line.strip_prefix("data:")).map(str::trim).find(|d| !d.is_empty());
+    fixture(data.unwrap_or(body))
 }
 
 async fn http_server(api: &MockServer) -> String {
@@ -357,15 +416,12 @@ async fn http_serves_both_protocol_generations() {
     let url = http_server(&api).await;
     let expected = json!({"result": {"content": [{"type": "text", "text": TAGS_TEXT}]}, "jsonrpc": "2.0", "id": 1});
     let (status, body) = post(&url, &[], &rpc(1, "tools/call", json!({"name": "tags_find_all"}))).await;
-    assert_eq!((status, body), (200, format!("event: message\ndata: {expected}\n\n")));
+    assert_eq!((status, message(&body)), (200, expected));
 
-    let meta = json!({
-        "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {},
-    });
-    let modern = rpc(1, "tools/call", json!({"name": "tags_find_all", "_meta": meta}));
+    let modern = rpc(1, "tools/call", json!({"name": "tags_find_all", "_meta": envelope()}));
     let headers = [("mcp-protocol-version", "2026-07-28"), ("mcp-method", "tools/call"), ("mcp-name", "tags_find_all")];
     let (status, body) = post(&url, &headers, &modern).await;
-    let body = fixture(&body);
+    let body = message(&body);
     assert_eq!(status, 200);
     assert_eq!(body["result"]["content"][0]["text"], TAGS_TEXT);
     assert_eq!(body["result"]["resultType"], "complete");
@@ -383,6 +439,14 @@ async fn http_refuses_foreign_hosts_and_origins() {
     }
     let health = reqwest::get(format!("{url}/health")).await.unwrap();
     assert_eq!((health.status().as_u16(), health.text().await.unwrap().as_str()), (200, "ok"));
+}
+
+#[tokio::test]
+async fn http_accepts_the_public_host() {
+    let url = http_server(&small_api().await).await;
+    let headers = [("host", "mcp-expense-tracker.ishaaniconsulting.ca")];
+    let (status, body) = post(&url, &headers, &rpc(1, "tools/call", json!({"name": "tags_find_all"}))).await;
+    assert_eq!(status, 200, "{body}");
 }
 
 #[tokio::test]

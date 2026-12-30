@@ -1,16 +1,10 @@
-pub mod attachments;
-pub mod bulk;
-pub mod bulk_mapping;
 pub mod categories;
-pub mod drive;
-pub mod encryption;
 pub mod expense_items;
 pub mod expenses;
 pub mod expenses_bulk;
 pub mod export;
 pub mod import;
 pub mod incomes;
-pub mod oauth;
 pub mod reports;
 pub mod subcategories;
 pub mod tags;

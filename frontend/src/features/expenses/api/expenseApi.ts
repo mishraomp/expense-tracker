@@ -6,7 +6,6 @@ import type {
   Expense,
   ExpenseListQuery,
   ExpenseListResponse,
-  ExpenseTotals,
   UpdateExpenseInput,
 } from '../types/expense.types';
 
@@ -17,8 +16,6 @@ export const expenseKeys = {
   list: (filters: ExpenseListQuery) => [...expenseKeys.lists(), filters] as const,
   details: () => [...expenseKeys.all, 'detail'] as const,
   detail: (id: string) => [...expenseKeys.details(), id] as const,
-  totals: (filters: Omit<ExpenseListQuery, 'page' | 'pageSize' | 'sortOrder'>) =>
-    [...expenseKeys.all, 'totals', filters] as const,
 };
 
 // Fetch Expenses List
@@ -52,40 +49,6 @@ export const useExpenses = (query: ExpenseListQuery = {}) => {
       }
 
       const response = await api.get(`/expenses?${params.toString()}`);
-      return response.data;
-    },
-  });
-};
-
-// Fetch Single Expense
-export const useExpense = (id: string) => {
-  return useQuery({
-    queryKey: expenseKeys.detail(id),
-    queryFn: async (): Promise<Expense> => {
-      const response = await api.get(`/expenses/${id}`);
-      return response.data;
-    },
-    enabled: !!id,
-  });
-};
-
-// Fetch Expense Totals
-export const useExpenseTotals = (
-  filters: Omit<ExpenseListQuery, 'page' | 'pageSize' | 'sortOrder'> = {},
-) => {
-  return useQuery({
-    queryKey: expenseKeys.totals(filters),
-    queryFn: async (): Promise<ExpenseTotals> => {
-      const params = new URLSearchParams();
-      if (filters.categoryId) params.append('categoryId', filters.categoryId);
-      if (filters.subcategoryId) params.append('subcategoryId', filters.subcategoryId);
-      if (filters.startDate) params.append('startDate', filters.startDate);
-      if (filters.endDate) params.append('endDate', filters.endDate);
-      if (filters.filterYear !== undefined) params.append('filterYear', String(filters.filterYear));
-      if (filters.filterMonth !== undefined)
-        params.append('filterMonth', String(filters.filterMonth));
-
-      const response = await api.get(`/expenses/totals?${params.toString()}`);
       return response.data;
     },
   });

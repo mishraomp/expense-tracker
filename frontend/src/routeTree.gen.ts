@@ -12,13 +12,11 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BudgetsRouteImport } from './routes/budgets'
 import { Route as CategoriesRouteImport } from './routes/categories'
-import { Route as DriveCallbackRouteImport } from './routes/drive-callback'
 import { Route as ExpensesRouteImport } from './routes/expenses'
 import { Route as ImportRouteImport } from './routes/import'
 import { Route as IncomesRouteImport } from './routes/incomes'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as TagsRouteImport } from './routes/tags'
-import { Route as OauthCallbackRouteImport } from './routes/oauth/callback'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -33,11 +31,6 @@ const BudgetsRoute = BudgetsRouteImport.update({
 const CategoriesRoute = CategoriesRouteImport.update({
   id: '/categories',
   path: '/categories',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DriveCallbackRoute = DriveCallbackRouteImport.update({
-  id: '/drive-callback',
-  path: '/drive-callback',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExpensesRoute = ExpensesRouteImport.update({
@@ -65,48 +58,37 @@ const TagsRoute = TagsRouteImport.update({
   path: '/tags',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OauthCallbackRoute = OauthCallbackRouteImport.update({
-  id: '/oauth/callback',
-  path: '/oauth/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/budgets': typeof BudgetsRoute
   '/categories': typeof CategoriesRoute
-  '/drive-callback': typeof DriveCallbackRoute
   '/expenses': typeof ExpensesRoute
   '/import': typeof ImportRoute
   '/incomes': typeof IncomesRoute
   '/reports': typeof ReportsRoute
   '/tags': typeof TagsRoute
-  '/oauth/callback': typeof OauthCallbackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/budgets': typeof BudgetsRoute
   '/categories': typeof CategoriesRoute
-  '/drive-callback': typeof DriveCallbackRoute
   '/expenses': typeof ExpensesRoute
   '/import': typeof ImportRoute
   '/incomes': typeof IncomesRoute
   '/reports': typeof ReportsRoute
   '/tags': typeof TagsRoute
-  '/oauth/callback': typeof OauthCallbackRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/budgets': typeof BudgetsRoute
   '/categories': typeof CategoriesRoute
-  '/drive-callback': typeof DriveCallbackRoute
   '/expenses': typeof ExpensesRoute
   '/import': typeof ImportRoute
   '/incomes': typeof IncomesRoute
   '/reports': typeof ReportsRoute
   '/tags': typeof TagsRoute
-  '/oauth/callback': typeof OauthCallbackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -114,50 +96,42 @@ export interface FileRouteTypes {
     | '/'
     | '/budgets'
     | '/categories'
-    | '/drive-callback'
     | '/expenses'
     | '/import'
     | '/incomes'
     | '/reports'
     | '/tags'
-    | '/oauth/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/budgets'
     | '/categories'
-    | '/drive-callback'
     | '/expenses'
     | '/import'
     | '/incomes'
     | '/reports'
     | '/tags'
-    | '/oauth/callback'
   id:
     | '__root__'
     | '/'
     | '/budgets'
     | '/categories'
-    | '/drive-callback'
     | '/expenses'
     | '/import'
     | '/incomes'
     | '/reports'
     | '/tags'
-    | '/oauth/callback'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BudgetsRoute: typeof BudgetsRoute
   CategoriesRoute: typeof CategoriesRoute
-  DriveCallbackRoute: typeof DriveCallbackRoute
   ExpensesRoute: typeof ExpensesRoute
   ImportRoute: typeof ImportRoute
   IncomesRoute: typeof IncomesRoute
   ReportsRoute: typeof ReportsRoute
   TagsRoute: typeof TagsRoute
-  OauthCallbackRoute: typeof OauthCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -181,13 +155,6 @@ declare module '@tanstack/react-router' {
       path: '/categories'
       fullPath: '/categories'
       preLoaderRoute: typeof CategoriesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/drive-callback': {
-      id: '/drive-callback'
-      path: '/drive-callback'
-      fullPath: '/drive-callback'
-      preLoaderRoute: typeof DriveCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/expenses': {
@@ -225,13 +192,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TagsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/oauth/callback': {
-      id: '/oauth/callback'
-      path: '/oauth/callback'
-      fullPath: '/oauth/callback'
-      preLoaderRoute: typeof OauthCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -239,13 +199,11 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BudgetsRoute: BudgetsRoute,
   CategoriesRoute: CategoriesRoute,
-  DriveCallbackRoute: DriveCallbackRoute,
   ExpensesRoute: ExpensesRoute,
   ImportRoute: ImportRoute,
   IncomesRoute: IncomesRoute,
   ReportsRoute: ReportsRoute,
   TagsRoute: TagsRoute,
-  OauthCallbackRoute: OauthCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

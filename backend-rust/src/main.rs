@@ -5,7 +5,7 @@ use std::{
     time::Duration,
 };
 
-use expense_tracker_api::{app_state, auth, config, cron, router};
+use expense_tracker_api::{app_state, auth, config, router};
 use tracing_subscriber::EnvFilter;
 
 /// Asks the running server for `/health`. The container image has no shell or curl.
@@ -76,9 +76,6 @@ async fn serve() -> Result<(), String> {
     let db = connect().await?;
     let port = cfg.port;
     let app = app_state(db, cfg);
-    if app.cfg.cron_enabled {
-        cron::start(app.clone());
-    }
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port))
         .await
         .map_err(|e| format!("Cannot listen on port {port}: {e}"))?;

@@ -34,8 +34,6 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "@vitest/coverage-v8": "^5.1.2",
-    "@vitest/ui": "^5.1.2",
-    "axios": "^1.23.0",
     "bootstrap-icons": "^1.13.2",
     "chart.js": "^4.6.4",
     "eslint": "^10.17.0",

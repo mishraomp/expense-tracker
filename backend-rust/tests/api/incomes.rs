@@ -45,15 +45,6 @@ async fn find_all_filters_by_date() {
 }
 
 #[tokio::test]
-async fn attachments_are_counted_and_listed() {
-    let api = Api::new().await;
-    let list = api.get("/incomes?year=2026&month=12").await.body;
-    assert_eq!(list[0]["attachmentCount"], 1, "{list}");
-    let one = api.get("/incomes/d0000000-0000-4000-8000-000000000001").await.body;
-    assert_eq!(one["attachments"][0]["originalFilename"], "stub.jpg");
-}
-
-#[tokio::test]
 async fn an_unknown_income_is_not_found() {
     let api = Api::new().await;
     let path = format!("/incomes/{UNKNOWN}");

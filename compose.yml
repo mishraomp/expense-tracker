@@ -103,7 +103,6 @@ services:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
       POSTGRES_DATABASE: ${DB_NAME:-expense_tracker}
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
     ports:
       - "${API_PORT:-3000}:3000"
     extra_hosts:

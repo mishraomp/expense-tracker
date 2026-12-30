@@ -1,5 +1,5 @@
 //! JavaScript semantics that show in tool results: how `JSON.stringify` and
-//! `String()` print numbers, `toFixed(2)`, and the text of `JSON.parse` errors.
+//! `String()` print numbers, and `toFixed(2)`.
 
 use std::io;
 
@@ -10,7 +10,7 @@ use serde_json::ser::{CompactFormatter, Formatter, PrettyFormatter, Serializer};
 const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
 
 /// Whole numbers become integers, and integers that a double cannot hold are rounded.
-fn normalise(value: &mut Value) {
+pub(crate) fn normalise(value: &mut Value) {
     match value {
         Value::Number(n) => {
             let n = n.as_f64().unwrap_or(f64::NAN);
@@ -22,40 +22,11 @@ fn normalise(value: &mut Value) {
     }
 }
 
-/// `JSON.parse(text)`; the error is the message that V8 gives.
+/// Reads JSON, with numbers as JavaScript holds them.
 pub fn parse(text: &str) -> Result<Value, String> {
-    let mut value: Value = serde_json::from_str(text).map_err(|e| parse_error(text, &e))?;
+    let mut value: Value = serde_json::from_str(text).map_err(|e| format!("Invalid JSON: {e}"))?;
     normalise(&mut value);
     Ok(value)
-}
-
-fn parse_error(text: &str, error: &serde_json::Error) -> String {
-    if error.is_eof() {
-        return "Unexpected end of JSON input".into();
-    }
-    let line_start: usize = text.split_inclusive('\n').take(error.line().saturating_sub(1)).map(str::len).sum();
-    let mut at = (line_start + error.column().saturating_sub(1)).min(text.len());
-    while !text.is_char_boundary(at) {
-        at -= 1;
-    }
-    let position = text[..at].encode_utf16().count();
-    if error.to_string().starts_with("trailing characters") {
-        let (line, column) = (error.line(), error.column());
-        return format!(
-            "Unexpected non-whitespace character after JSON at position {position} (line {line} column {column})"
-        );
-    }
-    let Some(token) = text[at..].chars().next() else { return "Unexpected end of JSON input".into() };
-    let units: Vec<u16> = text.encode_utf16().collect();
-    let (from, to) = if units.len() <= 20 {
-        (0, units.len())
-    } else {
-        (position.saturating_sub(10), (position + 10).min(units.len()))
-    };
-    let before = if from > 0 { "..." } else { "" };
-    let after = if to < units.len() { "..." } else { "" };
-    let context = String::from_utf16_lossy(&units[from..to]);
-    format!("Unexpected token '{token}', {before}\"{context}\"{after} is not valid JSON")
 }
 
 /// `String(number)`.
@@ -192,19 +163,5 @@ mod tests {
         ] {
             assert_eq!(to_fixed2(n), text, "{n}");
         }
-    }
-
-    #[test]
-    fn explains_bad_json_like_v8() {
-        assert_eq!(parse("").unwrap_err(), "Unexpected end of JSON input");
-        assert_eq!(parse("<html>").unwrap_err(), "Unexpected token '<', \"<html>\" is not valid JSON");
-        assert_eq!(
-            parse("<!DOCTYPE html><html></html>").unwrap_err(),
-            "Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
-        );
-        assert_eq!(
-            parse("{\"a\":1} x").unwrap_err(),
-            "Unexpected non-whitespace character after JSON at position 8 (line 1 column 9)"
-        );
     }
 }

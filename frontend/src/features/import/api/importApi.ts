@@ -9,10 +9,7 @@ async function uploadFile(file: File): Promise<UploadFileResponse> {
   const formData = new FormData();
   formData.append('file', file);
 
-  // Override default JSON header to allow multipart form data
-  const response = await api.post('import/upload', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+  const response = await api.post('import/upload', formData);
   const session = response.data;
   if (!session || !session.id) {
     throw new Error('Failed to upload file');
@@ -79,8 +76,6 @@ export async function downloadFullExport(): Promise<Blob> {
 export async function uploadFullDatasetZip(file: File): Promise<FullImportSummary> {
   const formData = new FormData();
   formData.append('file', file);
-  const res = await api.post('import/full', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+  const res = await api.post('import/full', formData);
   return res.data as FullImportSummary;
 }

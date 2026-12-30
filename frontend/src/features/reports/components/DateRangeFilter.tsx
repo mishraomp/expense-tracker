@@ -3,11 +3,6 @@ import { HStack } from '@astryxdesign/core/Stack';
 import { InputField } from '@/components/ui/Field';
 import { toYYYYMMDD } from '@/services/date';
 
-export interface DateRangeValue {
-  startDate: string;
-  endDate: string;
-}
-
 export interface DateRangeFilterProps {
   startDate: string;
   endDate: string;

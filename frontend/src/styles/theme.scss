@@ -25,21 +25,9 @@
   // REUSABLE UTILITY CLASSES (replacing inline styles)
   // ============================================================================
 
-  .mw-12 {
-    max-width: 12.5rem; // ~200px
-  }
-
-  .mw-35 {
-    max-width: 35rem; // 560px - for OAuth callback container
-  }
-
   // Min-height utilities
   .min-h-22 {
     min-height: 22rem; // 350px equivalent for charts
-  }
-
-  .min-h-31 {
-    min-height: 31.25rem; // 500px for preview modal body
   }
 
   .icon-sm {
@@ -53,16 +41,8 @@
   }
 
   // Truncate cell utilities
-  .cell-truncate-sm {
-    max-width: 6.25rem; // ~100px
-  }
-
   .cell-truncate-md {
     max-width: 9.375rem; // ~150px
-  }
-
-  .cell-truncate-lg {
-    max-width: 12.5rem; // ~200px
   }
 
   // Chart containers
@@ -99,18 +79,6 @@
     border-radius: 0.125rem;
   }
 
-  // Preview modal content sizing
-  .preview-iframe {
-    width: 100%;
-    height: 37.5rem; // ~600px
-    border: none;
-  }
-
-  .preview-image {
-    max-width: 100%;
-    max-height: 37.5rem; // ~600px
-  }
-
   // Import error list scrollable container
   .error-list-scroll {
     max-height: 24rem;
@@ -119,11 +87,6 @@
   // Cursor pointer utility
   .cursor-pointer {
     cursor: pointer;
-  }
-
-  // Small text variant for subcategory manager
-  .text-xs {
-    font-size: 0.75rem;
   }
 
   // ============================================================================
@@ -247,30 +210,12 @@
     }
   }
 
-  .expense-mobile-row__category {
-    max-width: 100%;
-  }
-
   .expense-mobile-row__description {
     overflow-wrap: anywhere;
   }
 
   .expense-mobile-row__actions {
     flex-shrink: 0;
-  }
-
-  .income-mobile-row {
-    min-width: 0;
-    padding-block: 0.875rem;
-    border-bottom: 0.0625rem solid var(--color-border);
-
-    &:last-child {
-      border-bottom: none;
-    }
-  }
-
-  .income-mobile-row__description {
-    overflow-wrap: anywhere;
   }
 
   // Item list tables responsive behavior
@@ -541,10 +486,6 @@
     &__search {
       padding: 0.375rem;
       border-bottom: 0.0625rem solid var(--color-border);
-
-      .form-control {
-        font-size: 0.75rem;
-      }
     }
 
     &__options {
@@ -885,26 +826,6 @@
     list-style: none;
   }
 
-  .file-button {
-    display: inline-flex;
-    align-items: center;
-    margin: 0;
-    padding: 0.25rem 0.75rem;
-    border: 0.0625rem solid var(--color-border-emphasized);
-    border-radius: 0.75rem;
-    cursor: pointer;
-
-    &:focus-within {
-      outline: 0.125rem solid var(--color-accent);
-    }
-  }
-
-  .preview-image {
-    max-width: 100%;
-    height: auto;
-    margin-inline: auto;
-  }
-
   .form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1109,248 +1030,183 @@
     }
   }
 
-.file-input-hidden {
-  display: none;
-}
-
-// Attachment and upload lists
-.attachment-list-header,
-.attachment-item,
-.file-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.attachments,
-.file-list {
-  margin: 0.5rem 0;
-  padding: 0;
-  list-style: none;
-}
-
-.attachment-item,
-.file-item {
-  padding-block: 0.375rem;
-  border-bottom: 0.0625rem solid var(--color-border);
-}
-
-.attachment-info,
-.file-info,
-.attachment-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.attachment-details {
-  display: flex;
-  flex-direction: column;
-}
-
-.attachment-name,
-.file-name {
-  overflow-wrap: anywhere;
-}
-
-.attachment-meta,
-.file-size,
-.upload-info {
-  color: var(--color-text-secondary);
-  font-size: 0.8125rem;
-}
-
-.error-message {
-  color: var(--color-error);
-}
-
-.refresh-btn {
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-
-.figure-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 2rem;
-  margin: 0;
-
-  dt {
-    font-weight: 400;
-  }
-
-  dd {
-    margin: 0;
-  }
-}
-
-.filter-grid .tag-filter-select__trigger {
-  min-height: 2.25rem;
-  padding-inline: 0.75rem;
-  border-radius: 0.75rem;
-  font-size: 1rem;
-}
-
-// Two dates do not fit side by side in the narrow date column.
-.table-filter-row .date-pair {
-  flex-direction: column;
-  align-items: stretch;
-
-  span {
-    display: none;
-  }
-}
-
-.filters-fold summary {
-  padding: 0.5rem 1rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-// Report tabs wrap onto more lines instead of running off the screen.
-.reports-page .astryx-tab-list {
-  .astryx-tab-strip {
+  .figure-row {
+    display: flex;
     flex-wrap: wrap;
-    height: auto;
-    overflow: visible;
-  }
+    gap: 0.75rem 2rem;
+    margin: 0;
 
-  .astryx-tab-scroll-button {
-    display: none;
-  }
-}
-
-// In a narrow box (phone, tablet, dialog) each row is a card of labelled values.
-.stack-table {
-  container-type: inline-size;
-  width: 100%;
-
-  // The library lets a table reach 18px past its box, which cuts the edge off.
-  .astryx-table-scroll-wrapper {
-    width: 100%;
-    margin-inline: 0;
-  }
-}
-
-@container (max-width: 64rem) {
-  .stack-table {
-    table,
-    tbody,
-    tfoot,
-    tr,
-    td {
-      display: block;
-      width: 100%;
-      min-width: 0;
+    dt {
+      font-weight: 400;
     }
 
-    thead {
+    dd {
+      margin: 0;
+    }
+  }
+
+  .filter-grid .tag-filter-select__trigger {
+    min-height: 2.25rem;
+    padding-inline: 0.75rem;
+    border-radius: 0.75rem;
+    font-size: 1rem;
+  }
+
+  // Two dates do not fit side by side in the narrow date column.
+  .table-filter-row .date-pair {
+    flex-direction: column;
+    align-items: stretch;
+
+    span {
+      display: none;
+    }
+  }
+
+  .filters-fold summary {
+    padding: 0.5rem 1rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  // Report tabs wrap onto more lines instead of running off the screen.
+  .reports-page .astryx-tab-list {
+    .astryx-tab-strip {
+      flex-wrap: wrap;
+      height: auto;
+      overflow: visible;
+    }
+
+    .astryx-tab-scroll-button {
+      display: none;
+    }
+  }
+
+  // In a narrow box (phone, tablet, dialog) each row is a card of labelled values.
+  .stack-table {
+    container-type: inline-size;
+    width: 100%;
+
+    // The library lets a table reach 18px past its box, which cuts the edge off.
+    .astryx-table-scroll-wrapper {
+      width: 100%;
+      margin-inline: 0;
+    }
+  }
+
+  @container (max-width: 64rem) {
+    .stack-table {
+      table,
+      tbody,
+      tfoot,
+      tr,
+      td {
+        display: block;
+        width: 100%;
+        min-width: 0;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tr {
+        padding-block: 0.5rem;
+        border-bottom: 0.0625rem solid var(--color-border);
+      }
+
+      td {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        height: auto;
+        padding: 0.125rem 0;
+        border: none;
+        text-align: end;
+        white-space: normal;
+        overflow: visible;
+        overflow-wrap: anywhere;
+        flex-wrap: wrap;
+
+        > * {
+          min-width: 0;
+          max-width: 100%;
+        }
+
+        &[data-label]::before {
+          content: attr(data-label);
+          flex: none;
+          font-weight: 600;
+          text-align: start;
+        }
+
+        &:empty {
+          display: none;
+        }
+      }
+    }
+  }
+
+  // On a phone, button labels wrap rather than being cut, and fields stack.
+  @media (max-width: 30rem) {
+    .astryx-button {
+      height: auto;
+      min-height: 2.25rem;
+
+      span {
+        overflow: visible;
+        white-space: normal;
+        text-overflow: clip;
+      }
+    }
+
+    .form-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .field__control {
+      padding-inline: 0.5rem;
+    }
+  }
+
+  // The narrowest phones: give dialog fields the width their padding took.
+  @media (max-width: 22rem) {
+    dialog .astryx-layout-content {
+      padding-inline: 0.75rem;
+    }
+  }
+
+  .filters-clear {
+    padding: 0 1rem 0.75rem;
+  }
+
+  // Tabs on a wide screen, one list to pick from on a phone.
+  .report-picker {
+    display: none;
+  }
+
+  @media (max-width: 30rem) {
+    .report-tabs {
       display: none;
     }
 
-    tr {
-      padding-block: 0.5rem;
-      border-bottom: 0.0625rem solid var(--color-border);
-    }
-
-    td {
+    .report-picker {
       display: flex;
-      justify-content: space-between;
-      gap: 1rem;
-      height: auto;
-      padding: 0.125rem 0;
-      border: none;
-      text-align: end;
-      white-space: normal;
-      overflow: visible;
-      overflow-wrap: anywhere;
-      flex-wrap: wrap;
-
-      > * {
-        min-width: 0;
-        max-width: 100%;
-      }
-
-      &[data-label]::before {
-        content: attr(data-label);
-        flex: none;
-        font-weight: 600;
-        text-align: start;
-      }
-
-      &:empty {
-        display: none;
-      }
-    }
-  }
-}
-
-// On a phone, button labels wrap rather than being cut, and fields stack.
-@media (max-width: 30rem) {
-  .astryx-button {
-    height: auto;
-    min-height: 2.25rem;
-
-    span {
-      overflow: visible;
-      white-space: normal;
-      text-overflow: clip;
     }
   }
 
-  .form-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .field__control {
-    padding-inline: 0.5rem;
-  }
-}
-
-// The narrowest phones: give dialog fields the width their padding took.
-@media (max-width: 22rem) {
-  dialog .astryx-layout-content {
-    padding-inline: 0.75rem;
-  }
-}
-
-.filters-clear {
-  padding: 0 1rem 0.75rem;
-}
-
-// Tabs on a wide screen, one list to pick from on a phone.
-.report-picker {
-  display: none;
-}
-
-@media (max-width: 30rem) {
-  .report-tabs {
-    display: none;
-  }
-
-  .report-picker {
-    display: flex;
-  }
-}
-
-// A long name wraps beside its buttons instead of running out of the card.
-.name-row {
-  min-width: 0;
-  max-width: 100%;
-
-  > * {
+  // A long name wraps beside its buttons instead of running out of the card.
+  .name-row {
     min-width: 0;
-    overflow-wrap: anywhere;
-  }
+    max-width: 100%;
 
-  > .color-dot,
-  > .astryx-badge {
-    flex: none;
+    > * {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    > .color-dot,
+    > .astryx-badge {
+      flex: none;
+    }
   }
-}
 }

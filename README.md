@@ -5,7 +5,6 @@ Modern full-stack personal expense & income tracking application with reporting,
 ---
 ## Quick Links
 - Project: https://github.com/mishraomp/expense-tracker
-- Roadmap & Specs: `specs/`
 
 ---
 ## Table of Contents
@@ -44,7 +43,6 @@ This README documents the current, implemented behavior. Sections indicate featu
 - Pagination and totals with server-side pagination
 - CSV import pipeline with De-duplication migration/logic
 - Reports: Yearly/Monthly Income vs Expense chart and drill-down subcategory pie
-- Attachments: Uploads and linking to expenses
 - Authentication: password sign-in inside the API, with a session cookie
 - Budgets page: budgets for categories and subcategories
 
@@ -59,8 +57,7 @@ expense-tracker/
 │   └── migrations/   # Flyway SQL migrations
 ├── mcp-server-rust/  # MCP server
 ├── frontend/         # React, Vite
-├── docker/           # Database init and backup job
-└── specs/            # design docs and ADRs
+└── docker/           # Database init and backup job
 ```
 
 ---
@@ -158,9 +155,6 @@ docker compose run --rm pg-backup --restore --date=YYYY-MM-DD --yes
 ```
 The restore target is the `--date=` flag. Restore pulls the file from Google Drive automatically if it isn't already present in `./backups`, and **replaces every database in the backup**. Omitting `--yes` prints a warning describing exactly what would be overwritten and exits without touching anything. Listing needs `--entrypoint sh` since the image's entrypoint is now fixed to `backup.sh`.
 
-### What this deliberately does not cover
-`ENCRYPTION_KEY` (decrypts stored Google Drive OAuth refresh tokens in the `user_drive_auth` table) is excluded from the automated backup on purpose — bundling a master key next to the data it decrypts is a needless blast-radius risk. Record it separately (e.g. a password manager). If it's ever missing or different after a restore, affected users simply need to reconnect their Google Drive — not a data-loss event, since their actual attachments remain safely in their own Drive regardless.
-
 ### Rotation
 `backup.sh` deletes Drive backups older than `BACKUP_RETENTION_DAYS` (default 7) immediately after each successful upload — a failed upload never triggers rotation, and the newest backup can never prune itself. `scripts/cleanup-backups.ps1` separately handles local-disk `./backups` cleanup (also 7-day default) — unrelated to, and complementary with, the Drive-side rotation above.
 
@@ -170,7 +164,7 @@ Key entities:
 - `User`
 - `Category` (color)
 - `Subcategory` (nested under Category)
-- `Expense` (amount, date, category/subcategory, tags, attachment links)
+- `Expense` (amount, date, category/subcategory, tags)
 - `Income`
 - `Tag` (per-user tags for flexible filtering)
 - `ImportSession'`

@@ -103,7 +103,6 @@ frontend/e2e/
     │   └── fixtures.ts     # Test data helpers (CRUD)
     ├── login.spec.ts       # P1: Login & navigation
     ├── crud.spec.ts        # P2: Expense CRUD
-    ├── attachments.spec.ts # P3: Choosing files (a real upload needs Google Drive)
     └── layout.spec.ts      # No sideways scroll, dark mode switch (desktop and phone)
 ```
 

@@ -31,8 +31,6 @@ export interface ImportSession {
 /**
  * File Upload Status (local UI state)
  */
-export type FileUploadStatus = 'idle' | 'uploading' | 'success' | 'error';
-
 /**
  * Upload File Response
  */

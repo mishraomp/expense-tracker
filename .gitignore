@@ -74,3 +74,4 @@ docker/postgres/backup/rclone.conf
 .github/copilot-instructions.md
 sensitive/**
 *.http
+graphify-out

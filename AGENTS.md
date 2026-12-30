@@ -100,9 +100,7 @@ expense-tracker/
 ├── frontend/
 │   ├── src/              # components, features, services, stores, styles, types
 │   └── tests/            # unit and e2e tests
-├── docker/postgres/      # Database init and backup job
-├── specs/                # Feature specifications and ADRs
-└── load-tests/           # k6 performance tests
+└── docker/postgres/      # Database init and backup job
 ```
 
 ---
@@ -115,7 +113,6 @@ expense-tracker/
 | `backend-rust/openapi.json` | API description |
 | `frontend/src/styles/theme.scss` | Global CSS utilities and theme |
 | `compose.yml` | Service definitions |
-| `.github/agents/` | Speckit agents for automated workflows |
 
 ---
 
@@ -155,7 +152,6 @@ podman compose down
 
 ### Backend Tests
 - API tests are in `backend-rust/tests/`; they need a PostgreSQL server that is only for tests
-- Google Drive is replaced by a mock server
 
 ### Frontend Tests
 - Place unit tests in `frontend/tests/unit/`
@@ -301,7 +297,4 @@ podman compose up -d postgres flyway api mcp-server
 
 ## Additional Resources
 
-- Feature specifications: `specs/` directory
-- ADRs (Architecture Decision Records): `specs/*/adr-*.md`
-- Agent configurations: `.github/agents/`
-- Load test documentation: `load-tests/README.md`
+- Project setup and disaster recovery: `README.md`

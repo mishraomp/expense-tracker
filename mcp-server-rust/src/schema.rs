@@ -96,23 +96,6 @@ pub struct Issue {
     pub expected: Option<&'static str>,
 }
 
-impl Issue {
-    /// The issue as zod puts it in the message of a `ZodError`.
-    fn to_json(&self) -> Value {
-        match self.expected {
-            Some(expected) => {
-                json!({"expected": expected, "code": "invalid_type", "path": self.path, "message": self.message})
-            }
-            None => json!({"code": "custom", "path": self.path, "message": self.message}),
-        }
-    }
-}
-
-/// `ZodError.message`.
-pub fn zod_message(issues: &[Issue]) -> String {
-    crate::js::stringify_pretty(&issues.iter().map(Issue::to_json).collect())
-}
-
 /// `path: message` for each issue, as the MCP SDK reports bad arguments.
 pub fn issue_text(issues: &[Issue]) -> String {
     let parts: Vec<String> = issues
@@ -180,14 +163,6 @@ pub fn array(items: Schema, min: Option<usize>, max: Option<usize>) -> Schema {
 pub fn object(fields: Vec<(&str, Schema)>) -> Schema {
     let fields = fields.into_iter().map(|(name, schema)| (name.to_string(), schema)).collect();
     Schema::new(Kind::Object { fields, loose: false })
-}
-
-pub fn loose_object(fields: Vec<(&str, Schema)>) -> Schema {
-    let mut schema = object(fields);
-    if let Kind::Object { loose, .. } = &mut schema.kind {
-        *loose = true;
-    }
-    schema
 }
 
 impl Schema {

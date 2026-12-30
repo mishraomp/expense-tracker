@@ -16,7 +16,6 @@ vi.mock('@/features/incomes/hooks/useIncomes', () => ({
   useUpdateIncome: () => ({ mutateAsync: vi.fn() }),
   useDeleteIncome: () => ({ mutate: remove }),
 }));
-vi.mock('@/features/attachments/UploadWidget', () => ({ default: () => null }));
 
 describe('IncomesPage', () => {
   it('lists incomes and opens the add dialog', async () => {
