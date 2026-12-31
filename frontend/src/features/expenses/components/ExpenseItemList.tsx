@@ -2,6 +2,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import type { CreateExpenseItemInput } from '../types/expense-item.types';
 import type { Category } from '../types/expense.types';
+import { useTaxRates } from '../api/taxRateApi';
 
 interface ExpenseItemListProps {
   /** List of items to display */
@@ -24,10 +25,13 @@ export default function ExpenseItemList({
   onRemoveItem,
   disabled = false,
 }: ExpenseItemListProps) {
+  const taxRates = useTaxRates();
   if (items.length === 0) {
     return null;
   }
 
+  const gstRate = taxRates.gstRate / 100;
+  const pstRate = taxRates.pstRate / 100;
   const getCategoryName = (categoryId?: string) => {
     if (!categoryId) return 'Parent';
     const cat = categories.find((c) => c.id === categoryId);
@@ -36,10 +40,10 @@ export default function ExpenseItemList({
 
   const totalAmount = items.reduce((sum, item) => sum + item.amount, 0);
   const totalGST = items.reduce((sum, item) => {
-    return sum + (item.gstApplicable ? item.amount * 0.05 : 0);
+    return sum + (item.gstApplicable ? item.amount * gstRate : 0);
   }, 0);
   const totalPST = items.reduce((sum, item) => {
-    return sum + (item.pstApplicable ? item.amount * 0.07 : 0);
+    return sum + (item.pstApplicable ? item.amount * pstRate : 0);
   }, 0);
   const totalTax = totalGST + totalPST;
   const totalWithTax = totalAmount + totalTax;
@@ -75,8 +79,8 @@ export default function ExpenseItemList({
           </thead>
           <tbody>
             {items.map((item, index) => {
-              const itemGST = item.gstApplicable ? item.amount * 0.05 : 0;
-              const itemPST = item.pstApplicable ? item.amount * 0.07 : 0;
+              const itemGST = item.gstApplicable ? item.amount * gstRate : 0;
+              const itemPST = item.pstApplicable ? item.amount * pstRate : 0;
               const itemTax = itemGST + itemPST;
               const itemTotal = item.amount + itemTax;
 

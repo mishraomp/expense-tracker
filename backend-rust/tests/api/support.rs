@@ -115,7 +115,6 @@ pub fn config() -> Config {
         port: 0,
         production: false,
         frontend_path: "no-frontend".into(),
-        upload_dir: std::env::temp_dir().join("expense-tracker-rust-tests"),
         cookie_secure: false,
         bypass_secret: Some(SECRET.into()),
         bypass_email: Some("alice@example.com".into()),

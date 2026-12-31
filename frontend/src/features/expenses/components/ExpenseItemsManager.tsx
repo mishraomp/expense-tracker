@@ -15,6 +15,8 @@ interface ExpenseItemsManagerProps {
   categories: Category[];
   defaultCategoryId?: string;
   defaultSubcategoryId?: string;
+  expenseGstApplicable?: boolean;
+  expensePstApplicable?: boolean;
 }
 
 /**
@@ -27,6 +29,8 @@ export default function ExpenseItemsManager({
   categories,
   defaultCategoryId,
   defaultSubcategoryId,
+  expenseGstApplicable,
+  expensePstApplicable,
 }: ExpenseItemsManagerProps) {
   const [showAddForm, setShowAddForm] = useState(false);
   const { data: itemsData, isLoading } = useExpenseItems(expenseId);
@@ -116,6 +120,8 @@ export default function ExpenseItemsManager({
             defaultSubcategoryId={defaultSubcategoryId}
             expenseAmount={expenseAmount}
             currentItemsTotal={totalAmount}
+            defaultGstApplicable={items.length === 0 && expenseGstApplicable}
+            defaultPstApplicable={items.length === 0 && expensePstApplicable}
           />
           <HStack justify="end">
             <Button

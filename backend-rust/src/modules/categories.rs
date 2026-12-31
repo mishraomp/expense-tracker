@@ -101,7 +101,7 @@ async fn live(db: &PgPool, id: &str) -> Result<Category, ApiError> {
 async fn name_taken(db: &PgPool, user: Uuid, name: &str, except: Option<Uuid>) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM categories WHERE deleted_at IS NULL AND type = 'custom' AND user_id = $1
-           AND name ILIKE $2 AND ($3::uuid IS NULL OR id <> $3))",
+           AND lower(name) = lower($2::text) AND ($3::uuid IS NULL OR id <> $3))",
     )
     .bind(user)
     .bind(name)

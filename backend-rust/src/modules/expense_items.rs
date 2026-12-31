@@ -15,6 +15,7 @@ use crate::{
     error::{ApiError, ApiResult, created, ok},
     http::{self, Body, RawBody, decimal, filled, text, uuid_field},
     js,
+    modules::{expenses, taxes},
     validate::{Field, field, validate},
 };
 
@@ -229,13 +230,32 @@ fn raw_decimal(v: Option<&Value>) -> Result<Decimal, ApiError> {
     }
 }
 
-/// Inserts one item. GST and PST flags in the request are ignored here, as in the TypeScript backend.
-async fn insert(db: &mut PgConnection, expense: Uuid, m: &Map<String, Value>) -> Result<Item, ApiError> {
+/// The GST and PST flags that an item takes when its request omits them: the expense's own
+/// flags if it had no live items yet, otherwise off. Read before the first insert of a request.
+async fn inherited_flags(db: &mut PgConnection, expense: Uuid) -> Result<(bool, bool), sqlx::Error> {
+    if !of_expense(&mut *db, expense).await?.is_empty() {
+        return Ok((false, false));
+    }
+    sqlx::query_as("SELECT gst_applicable, pst_applicable FROM expenses WHERE id = $1")
+        .bind(expense)
+        .fetch_one(db)
+        .await
+}
+
+/// Inserts one item and returns its ID. Flags are read as the request sends them (bulk bodies are unvalidated).
+async fn insert(
+    db: &mut PgConnection,
+    expense: Uuid,
+    m: &Map<String, Value>,
+    inherit: (bool, bool),
+) -> Result<Uuid, ApiError> {
     let name =
         text(m, "name").ok_or_else(|| ApiError::internal("Cannot read properties of undefined (reading 'trim')"))?;
+    let gst = m.get("gstApplicable").and_then(Value::as_bool).unwrap_or(inherit.0);
+    let pst = m.get("pstApplicable").and_then(Value::as_bool).unwrap_or(inherit.1);
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO expense_items (expense_id, name, amount, category_id, subcategory_id, notes)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+        "INSERT INTO expense_items (expense_id, name, amount, category_id, subcategory_id, notes, gst_applicable, pst_applicable)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
     )
     .bind(expense)
     .bind(js::trim(name))
@@ -243,9 +263,19 @@ async fn insert(db: &mut PgConnection, expense: Uuid, m: &Map<String, Value>) ->
     .bind(text(m, "categoryId").map(http::uuid).transpose()?)
     .bind(text(m, "subcategoryId").map(http::uuid).transpose()?)
     .bind(text(m, "notes").map(js::trim))
+    .bind(gst)
+    .bind(pst)
     .fetch_one(&mut *db)
     .await?;
-    Ok(by_id(db, id).await?)
+    Ok(id)
+}
+
+/// Recalculates the expense's tax after an item write. With no live items left, the tax is zeroed.
+async fn retax(db: &mut PgConnection, expense: Uuid, rates: taxes::Rates) -> Result<(), ApiError> {
+    if !expenses::apply_item_taxes(db, expense, rates, None, None).await? {
+        expenses::store_tax(db, expense, (false, false), expenses::NO_TAX).await?;
+    }
+    Ok(())
 }
 
 async fn create(State(app): State<App>, user: User, Path(expense): Path<String>, Body(mut b): Body) -> ApiResult {
@@ -258,7 +288,13 @@ async fn create(State(app): State<App>, user: User, Path(expense): Path<String>,
     if count(&app.db, expense).await? >= MAX_ITEMS {
         return Err(ApiError::bad_request(format!("Cannot add more than {MAX_ITEMS} items per expense")));
     }
-    let item = insert(&mut *app.db.acquire().await?, expense, &b).await?;
+    let rates = taxes::rates_for_user(&app.db, user.id).await?;
+    let mut tx = app.db.begin().await?;
+    let inherit = inherited_flags(&mut tx, expense).await?;
+    let id = insert(&mut tx, expense, &b, inherit).await?;
+    retax(&mut tx, expense, rates).await?;
+    let item = by_id(&mut tx, id).await?;
+    tx.commit().await?;
     created(item.json())
 }
 
@@ -308,10 +344,20 @@ async fn bulk_create(
         )));
     }
     check_pairs(&app.db, &items.iter().filter_map(pair).collect::<Vec<_>>()).await?;
+    let rates = taxes::rates_for_user(&app.db, user.id).await?;
     let mut tx = app.db.begin().await?;
-    let mut out = Vec::new();
+    let inherit = inherited_flags(&mut tx, expense).await?;
+    let mut ids = Vec::new();
     for item in &items {
-        out.push(insert(&mut tx, expense, item).await?.json());
+        ids.push(insert(&mut tx, expense, item, inherit).await?);
+    }
+    // An empty list must not clear the tax of an expense without items.
+    if !ids.is_empty() {
+        retax(&mut tx, expense, rates).await?;
+    }
+    let mut out = Vec::new();
+    for id in ids {
+        out.push(by_id(&mut tx, id).await?.json());
     }
     tx.commit().await?;
     created(Value::Array(out))
@@ -373,32 +419,47 @@ async fn update(
         }
     }
     sql.push(" WHERE id = ").push_bind(old.id);
-    let mut db = app.db.acquire().await?;
     if b.is_empty() {
         // Prisma skips the UPDATE, and so keeps updatedAt, when no column changes.
         return ok(old.json());
     }
-    sql.build().execute(&mut *db).await?;
-    ok(by_id(&mut db, old.id).await?.json())
+    let rates = taxes::rates_for_user(&app.db, user.id).await?;
+    let mut tx = app.db.begin().await?;
+    sql.build().execute(&mut *tx).await?;
+    retax(&mut tx, expense, rates).await?;
+    let item = by_id(&mut tx, old.id).await?;
+    tx.commit().await?;
+    ok(item.json())
 }
 
 async fn remove(State(app): State<App>, user: User, Path((expense, item)): Path<(String, String)>) -> ApiResult {
     let (expense, _) = owned_expense(&app.db, user.id, &expense).await?;
     let item = live_item(&app.db, expense, &item).await?;
+    let rates = taxes::rates_for_user(&app.db, user.id).await?;
+    let mut tx = app.db.begin().await?;
     sqlx::query("UPDATE expense_items SET deleted_at = now(), updated_at = now() WHERE id = $1")
         .bind(item.id)
-        .execute(&app.db)
+        .execute(&mut *tx)
         .await?;
+    retax(&mut tx, expense, rates).await?;
+    tx.commit().await?;
     http::no_content()
 }
 
 async fn remove_all(State(app): State<App>, user: User, Path(expense): Path<String>) -> ApiResult {
     let (expense, _) = owned_expense(&app.db, user.id, &expense).await?;
-    sqlx::query(
+    let rates = taxes::rates_for_user(&app.db, user.id).await?;
+    let mut tx = app.db.begin().await?;
+    let removed = sqlx::query(
         "UPDATE expense_items SET deleted_at = now(), updated_at = now() WHERE expense_id = $1 AND deleted_at IS NULL",
     )
     .bind(expense)
-    .execute(&app.db)
+    .execute(&mut *tx)
     .await?;
+    // With nothing removed, the tax on the expense is its own and stays.
+    if removed.rows_affected() > 0 {
+        retax(&mut tx, expense, rates).await?;
+    }
+    tx.commit().await?;
     http::no_content()
 }

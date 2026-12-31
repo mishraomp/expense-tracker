@@ -96,6 +96,7 @@ npm run dev
 - `backend-rust/.env`: API settings, see `backend-rust/README.md`
 - `mcp-server-rust/.env`: MCP server settings, see `mcp-server-rust/README.md`
 - `COOKIE_SECURE`: `true` limits the session cookie to HTTPS. Set it when the app is not on localhost
+- Compose publishes PostgreSQL (`DB_PORT`, default 5432) and the MCP server (3400) on `127.0.0.1` only, so other devices cannot reach them directly
 
 Never commit secrets to the repository.
 
@@ -153,7 +154,7 @@ That's it — no flags needed for a plain backup. Trigger backups explicitly wit
 docker compose run --rm --entrypoint sh pg-backup -c 'rclone lsf "$RCLONE_REMOTE:$RCLONE_BACKUP_FOLDER"'
 docker compose run --rm pg-backup --restore --date=YYYY-MM-DD --yes
 ```
-The restore target is the `--date=` flag. Restore pulls the file from Google Drive automatically if it isn't already present in `./backups`, and **replaces every database in the backup**. Omitting `--yes` prints a warning describing exactly what would be overwritten and exits without touching anything. Listing needs `--entrypoint sh` since the image's entrypoint is now fixed to `backup.sh`.
+The restore target is the `--date=` flag: `--date=YYYY-MM-DD` picks the newest backup of that day, and `--date=YYYY-MM-DD_HHMMSS` picks one exact backup. Backup files are named `backup-YYYY-MM-DD_HHMMSS.sql.gz`. Restore looks in `./backups` first and pulls the file from Google Drive if it isn't there, and **replaces every database in the backup**. Omitting `--yes` prints a warning describing exactly what would be overwritten and exits without touching anything. Listing needs `--entrypoint sh` since the image's entrypoint is now fixed to `backup.sh`.
 
 ### Rotation
 `backup.sh` deletes Drive backups older than `BACKUP_RETENTION_DAYS` (default 7) immediately after each successful upload — a failed upload never triggers rotation, and the newest backup can never prune itself. `scripts/cleanup-backups.ps1` separately handles local-disk `./backups` cleanup (also 7-day default) — unrelated to, and complementary with, the Drive-side rotation above.

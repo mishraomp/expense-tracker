@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { ExpenseItem } from '../types/expense-item.types';
 import type { Category } from '../types/expense.types';
 import { useUpdateExpenseItem, useDeleteExpenseItem } from '../api/expenseItemApi';
+import { useTaxRates } from '../api/taxRateApi';
 import SubcategorySelector from '../../subcategories/components/SubcategorySelector';
 
 interface ExpenseItemEditRowProps {
@@ -40,6 +41,7 @@ export default function ExpenseItemEditRow({
 
   const updateMutation = useUpdateExpenseItem();
   const deleteMutation = useDeleteExpenseItem();
+  const taxRates = useTaxRates();
 
   const getCategoryName = (categoryId: string | null) => {
     if (!categoryId) return 'Parent';
@@ -181,7 +183,7 @@ export default function ExpenseItemEditRow({
         </td>
         <td data-label="Taxes" className="center">
           <div className="checks">
-            <div className="check" title="GST 5%">
+            <div className="check" title={`GST ${taxRates.gstRate}%`}>
               <input
                 type="checkbox"
                 aria-label="GST"
@@ -191,7 +193,7 @@ export default function ExpenseItemEditRow({
               />
               GST
             </div>
-            <div className="check" title="PST 7%">
+            <div className="check" title={`PST ${taxRates.pstRate}%`}>
               <input
                 type="checkbox"
                 aria-label="PST"
@@ -208,8 +210,8 @@ export default function ExpenseItemEditRow({
             $
             {(
               parsedEditAmount +
-              (editGstApplicable ? parsedEditAmount * 0.05 : 0) +
-              (editPstApplicable ? parsedEditAmount * 0.07 : 0)
+              (editGstApplicable ? parsedEditAmount * (taxRates.gstRate / 100) : 0) +
+              (editPstApplicable ? parsedEditAmount * (taxRates.pstRate / 100) : 0)
             ).toFixed(2)}
           </strong>
         </td>
@@ -242,8 +244,8 @@ export default function ExpenseItemEditRow({
   }
 
   // Calculate total with tax for display
-  const gstAmount = item.gstApplicable ? item.amount * 0.05 : 0;
-  const pstAmount = item.pstApplicable ? item.amount * 0.07 : 0;
+  const gstAmount = item.gstApplicable ? item.amount * (taxRates.gstRate / 100) : 0;
+  const pstAmount = item.pstApplicable ? item.amount * (taxRates.pstRate / 100) : 0;
   const totalWithTax = item.amount + gstAmount + pstAmount;
 
   const getSubcategoryName = (subcategoryId: string | null) => {

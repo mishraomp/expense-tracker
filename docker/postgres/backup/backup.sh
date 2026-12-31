@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export LC_ALL=C # restore picks the newest backup by comparing file-name strings
 
 # Environment variables expected:
 # POSTGRES_HOST (default: postgres)
@@ -12,13 +13,23 @@ set -euo pipefail
 POSTGRES_HOST=${POSTGRES_HOST:-postgres}
 POSTGRES_PORT=${POSTGRES_PORT:-5432}
 BACKUP_DIR=${BACKUP_DIR:-/backup}
-DATE=$(date +%F)
+STAMP=$(date +%F_%H%M%S)
+
+# Backups are backup-YYYY-MM-DD_HHMMSS.sql.gz. Older runs wrote backup-YYYY-MM-DD.sql.gz.
+# Partial files live under a dot-name, so they never match this pattern.
+BACKUP_NAME_RE='^backup-([0-9]{4}-[0-9]{2}-[0-9]{2})(_([0-9]{6}))?\.sql\.gz$'
+
+# A file being written (dump or download); removed on any exit that did not rename it into place.
+TMP_FILE=""
+trap '[ -z "$TMP_FILE" ] || rm -f -- "$TMP_FILE"' EXIT
 
 usage() {
   echo "Postgres backup/restore utility (whole cluster: every database)"
   echo "Usage (backup):   docker compose run --rm pg-backup"
   echo "Usage (restore):  docker compose run --rm pg-backup --restore --date=YYYY-MM-DD --yes"
-  echo "  Restore pulls the backup from Google Drive automatically if it isn't present locally."
+  echo "  --date=YYYY-MM-DD restores the newest backup of that day;"
+  echo "  --date=YYYY-MM-DD_HHMMSS restores that exact backup."
+  echo "  Local ./backups is searched first, then Google Drive."
   exit 1
 }
 
@@ -37,24 +48,57 @@ done
 
 mkdir -p "$BACKUP_DIR"
 
+# Backup names in $BACKUP_DIR, one per line. nullglob: no match means no output, not an error.
+local_names() {
+  shopt -s nullglob
+  local f
+  for f in "$BACKUP_DIR"/backup-*.sql.gz; do basename "$f"; done
+}
+
+# Reads backup names on stdin; prints the newest one matching $RESTORE_DATE, or nothing.
+pick_backup() {
+  local name date key best="" best_key=""
+  while IFS= read -r name; do
+    if [[ $name =~ $BACKUP_NAME_RE ]]; then
+      date=${BASH_REMATCH[1]}
+      key="${date}_${BASH_REMATCH[3]:-000000}"
+      if [ "$date" = "$RESTORE_DATE" ] || [ "$name" = "backup-$RESTORE_DATE.sql.gz" ]; then
+        if [ -z "$best_key" ] || [[ $key > $best_key ]]; then
+          best=$name
+          best_key=$key
+        fi
+      fi
+    fi
+  done
+  printf '%s\n' "$best"
+}
+
 if [ "$RESTORE_MODE" = true ]; then
   if [ -z "$RESTORE_DATE" ]; then
-    echo "ERROR: --restore requires --date=YYYY-MM-DD" >&2
+    echo "ERROR: --restore requires --date=YYYY-MM-DD or --date=YYYY-MM-DD_HHMMSS" >&2
     exit 2
   fi
-  FILENAME="backup-$RESTORE_DATE.sql.gz"
-  FILE="$BACKUP_DIR/$FILENAME"
+  if ! [[ $RESTORE_DATE =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(_[0-9]{6})?$ ]]; then
+    echo "ERROR: --date must be YYYY-MM-DD or YYYY-MM-DD_HHMMSS, got: $RESTORE_DATE" >&2
+    exit 2
+  fi
 
-  if [ ! -f "$FILE" ]; then
+  NAME=$(local_names | pick_backup)
+  if [ -z "$NAME" ]; then
     echo "Local backup not found, checking ${RCLONE_REMOTE}:${RCLONE_BACKUP_FOLDER} ..."
-    if rclone lsf "${RCLONE_REMOTE}:${RCLONE_BACKUP_FOLDER}" | grep -Fxq "$FILENAME"; then
-      rclone copyto "${RCLONE_REMOTE}:${RCLONE_BACKUP_FOLDER}/${FILENAME}" "$FILE"
-    else
-      echo "ERROR: backup not found locally or on Drive: $FILENAME" >&2
+    NAME=$(rclone lsf "${RCLONE_REMOTE}:${RCLONE_BACKUP_FOLDER}" | pick_backup)
+    if [ -z "$NAME" ]; then
+      echo "ERROR: no backup for $RESTORE_DATE found locally or on Drive" >&2
       echo "Run: rclone lsf ${RCLONE_REMOTE}:${RCLONE_BACKUP_FOLDER}   to see what's available" >&2
       exit 3
     fi
+    TMP_FILE=$(mktemp "$BACKUP_DIR/.download-XXXXXX")
+    rclone copyto "${RCLONE_REMOTE}:${RCLONE_BACKUP_FOLDER}/${NAME}" "$TMP_FILE"
+    mv -f "$TMP_FILE" "$BACKUP_DIR/$NAME"
+    TMP_FILE=""
   fi
+  FILE="$BACKUP_DIR/$NAME"
+  echo "Selected backup: $NAME"
 
   if [ "$CONFIRM" != true ]; then
     echo "This will REPLACE every database in the backup with the contents of:"
@@ -63,7 +107,7 @@ if [ "$RESTORE_MODE" = true ]; then
     exit 1
   fi
 
-  echo "Restoring full cluster from $RESTORE_DATE ..."
+  echo "Restoring full cluster from $NAME ..."
   # NOTE: cannot use -v ON_ERROR_STOP=1 here. pg_dumpall --clean always emits statements
   # dropping/recreating the bootstrap role we're connected through to replay the script, and
   # Postgres always refuses those ("current user cannot be dropped", "role ... already exists")
@@ -83,10 +127,14 @@ if [ "$RESTORE_MODE" = true ]; then
   fi
   echo "Restore complete."
 else
-  FILENAME="backup-$DATE.sql.gz"
+  FILENAME="backup-$STAMP.sql.gz"
   FILE="$BACKUP_DIR/$FILENAME"
   echo "Creating full cluster backup: $FILE"
-  pg_dumpall -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" --clean --if-exists | gzip > "$FILE"
+  # Written under a dot-name and renamed only when pg_dumpall succeeded (pipefail).
+  TMP_FILE=$(mktemp "$BACKUP_DIR/.partial-XXXXXX")
+  pg_dumpall -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" --clean --if-exists | gzip > "$TMP_FILE"
+  mv -f "$TMP_FILE" "$FILE"
+  TMP_FILE=""
   echo "Backup complete."
 
   echo "Uploading to ${RCLONE_REMOTE}:${RCLONE_BACKUP_FOLDER}/${FILENAME} ..."

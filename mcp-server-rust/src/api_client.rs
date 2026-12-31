@@ -77,7 +77,7 @@ impl ApiClient {
 
     fn unreachable(&self, cause: &str) -> String {
         format!(
-            "Could not reach the expense tracker API at {}. Is the backend running (cd backend && npm run start:dev)? ({cause})",
+            "Could not reach the expense tracker API at {}. Is the backend running (cd backend-rust && cargo run)? ({cause})",
             self.base_url
         )
     }

@@ -3,7 +3,7 @@ use axum::{
     extract::{Path, State},
     routing::{get, post},
 };
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Months, NaiveDate, Utc};
 use rust_decimal::Decimal;
 use serde_json::{Map, Value, json};
 use sqlx::{PgConnection, PgPool, Postgres, QueryBuilder, types::Json};
@@ -348,7 +348,7 @@ impl NewExpense<'_> {
     }
 }
 
-const NO_TAX: taxes::Tax = taxes::Tax { gst: Decimal::ZERO, pst: Decimal::ZERO };
+pub(crate) const NO_TAX: taxes::Tax = taxes::Tax { gst: Decimal::ZERO, pst: Decimal::ZERO };
 
 async fn create(State(app): State<App>, user: User, Body(mut b): Body) -> ApiResult {
     validate(&mut b, &create_dto())?;
@@ -367,7 +367,10 @@ async fn create(State(app): State<App>, user: User, Body(mut b): Body) -> ApiRes
     };
     let items = b.get("items").and_then(Value::as_array).filter(|i| !i.is_empty());
     let body = match (flag(&b, "recurring"), items) {
-        (Some(true), _) => create_recurring(&app.db, &new).await?,
+        (Some(true), Some(_)) => {
+            return Err(ApiError::bad_request("Line items are not supported on recurring expenses"));
+        }
+        (Some(true), None) => create_recurring(&app.db, &new).await?,
         (_, Some(items)) => create_with_items(&app.db, &new, items).await?,
         _ => create_single(&app.db, &new).await?,
     };
@@ -408,7 +411,7 @@ async fn create_with_items(db: &PgPool, new: &NewExpense<'_>, items: &[Value]) -
     let mut tx = db.begin().await?;
     let id = new.insert(&mut tx, expense_date(new.dto)?, (false, false), NO_TAX).await?;
     for item in items {
-        let applies = |key| flag(item, key).or(flag(new.dto, key)).unwrap_or(false);
+        let applies = |key| flag(item, key).unwrap_or(false) || flag(new.dto, key).unwrap_or(false);
         sqlx::query(
             "INSERT INTO expense_items (expense_id, name, amount, category_id, subcategory_id, notes, gst_applicable, pst_applicable)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
@@ -432,7 +435,7 @@ async fn create_with_items(db: &PgPool, new: &NewExpense<'_>, items: &[Value]) -
 
 /// Taxes each item and stores the totals on the expense. A flag that is given
 /// here replaces the flag of every item.
-async fn apply_item_taxes(
+pub(crate) async fn apply_item_taxes(
     db: &mut PgConnection,
     expense: Uuid,
     rates: taxes::Rates,
@@ -465,7 +468,7 @@ async fn apply_item_taxes(
     Ok(true)
 }
 
-async fn store_tax(
+pub(crate) async fn store_tax(
     db: &mut PgConnection,
     expense: Uuid,
     flags: (bool, bool),
@@ -485,30 +488,34 @@ async fn store_tax(
     Ok(())
 }
 
-/// The date of occurrence `i`. Month steps keep the JavaScript overflow: 31 January plus one month is 3 March.
+/// The date of occurrence `i`, always counted from the base date. A month step past the
+/// end of a month lands on its last day: 31 January, 28 February, 31 March.
 fn occurrence(base: DateTime<Utc>, frequency: &str, i: u32) -> Option<DateTime<Utc>> {
     match frequency {
         "weekly" => js::add_days(base, u64::from(i) * 7),
         "biweekly" => js::add_days(base, u64::from(i) * 14),
-        "monthly" => js::add_months(base, i),
-        "quarterly" => js::add_months(base, i * 3),
-        "yearly" => js::add_months(base, i * 12),
+        "monthly" => base.checked_add_months(Months::new(i)),
+        "quarterly" => base.checked_add_months(Months::new(i * 3)),
+        "yearly" => base.checked_add_months(Months::new(i * 12)),
         _ => Some(base),
     }
 }
 
-/// Creates the series without taxes or items and returns the first expense without its tags,
-/// as in the TypeScript backend.
+/// Creates the series without items and returns the first expense without its tags,
+/// as in the TypeScript backend. Every repeat carries the same tax.
 async fn create_recurring(db: &PgPool, new: &NewExpense<'_>) -> Result<Value, ApiError> {
     let bad_date = || ApiError::internal("Invalid Date");
     let base = js::parse_date(text(new.dto, "date").unwrap_or_default()).ok_or_else(bad_date)?;
     let frequency = text(new.dto, "recurrenceFrequency").unwrap_or_default();
     let times = number(new.dto, "numberOfRecurrences").unwrap_or_default() as u32;
+    let flags = (flag(new.dto, "gstApplicable").unwrap_or(false), flag(new.dto, "pstApplicable").unwrap_or(false));
+    let rates = taxes::rates_for_user(db, new.user).await?;
+    let tax = taxes::line(new.amount, flags.0, flags.1, rates)?;
     let mut tx = db.begin().await?;
     let mut first = None;
     for i in 0..times {
         let date = occurrence(base, frequency, i).ok_or_else(bad_date)?.date_naive();
-        let id = new.insert(&mut tx, date, (false, false), NO_TAX).await?;
+        let id = new.insert(&mut tx, date, flags, tax).await?;
         if first.is_none() {
             first = Some(expense_by_id(&mut tx, id).await?);
         }
@@ -719,7 +726,7 @@ async fn totals(State(app): State<App>, user: User, q: Query) -> ApiResult {
     let invalid = || ApiError::internal("Invalid Date");
 
     let mut sql = QueryBuilder::<Postgres>::new(
-        "SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM expenses WHERE deleted_at IS NULL AND user_id = ",
+        "SELECT COUNT(*), COALESCE(SUM(amount + gst_amount + pst_amount), 0) FROM expenses WHERE deleted_at IS NULL AND user_id = ",
     );
     sql.push_bind(user.id);
     if let Some(id) = category {
@@ -814,6 +821,10 @@ async fn update(State(app): State<App>, user: User, Path(id): Path<String>, Body
     assert_stays_classified(&app.db, &old, &b).await?;
 
     let amount = number(&b, "amount").map(decimal).transpose()?;
+    // The edit form sends every box, so only a box that differs from the stored one counts.
+    let amount_changed = amount.is_some_and(|a| a != old.expense.amount);
+    let gst = flag(&b, "gstApplicable").filter(|v| *v != old.expense.gst_applicable);
+    let pst = flag(&b, "pstApplicable").filter(|v| *v != old.expense.pst_applicable);
     let mut sql = QueryBuilder::<Postgres>::new("UPDATE expenses SET updated_at = now()");
     if let Some(a) = amount {
         sql.push(", amount = ").push_bind(a);
@@ -838,10 +849,11 @@ async fn update(State(app): State<App>, user: User, Path(id): Path<String>, Body
     if let Some(d) = text(&b, "description") {
         sql.push(", description = ").push_bind(d);
     }
-    for (key, column) in [("gstApplicable", ", gst_applicable = "), ("pstApplicable", ", pst_applicable = ")] {
-        if let Some(v) = b.get(key) {
-            sql.push(column).push_bind(v.as_bool());
-        }
+    if let Some(v) = gst {
+        sql.push(", gst_applicable = ").push_bind(v);
+    }
+    if let Some(v) = pst {
+        sql.push(", pst_applicable = ").push_bind(v);
     }
     sql.push(" WHERE id = ").push_bind(id);
 
@@ -849,6 +861,7 @@ async fn update(State(app): State<App>, user: User, Path(id): Path<String>, Body
     let changed = ["amount", "categoryId", "date", "gstApplicable", "pstApplicable"].iter().any(|k| b.contains_key(*k))
         || text(&b, "subcategoryId").is_some()
         || text(&b, "description").is_some();
+    let rates = taxes::rates_for_user(&app.db, user.id).await?;
     let mut tx = app.db.begin().await?;
     if changed {
         sql.build().execute(&mut *tx).await?;
@@ -857,20 +870,14 @@ async fn update(State(app): State<App>, user: User, Path(id): Path<String>, Body
         sqlx::query("DELETE FROM expense_tags WHERE expense_id = $1").bind(id).execute(&mut *tx).await?;
         insert_tags(&mut tx, id, &tag_ids(&b, "tagIds")?).await?;
     }
-    tx.commit().await?;
-
-    if ["amount", "gstApplicable", "pstApplicable"].iter().any(|k| b.contains_key(*k)) {
-        let rates = taxes::rates_for_user(&app.db, user.id).await?;
-        let (gst, pst) = (flag(&b, "gstApplicable"), flag(&b, "pstApplicable"));
-        let mut tx = app.db.begin().await?;
+    if amount_changed || gst.is_some() || pst.is_some() {
+        let flags = (gst.unwrap_or(old.expense.gst_applicable), pst.unwrap_or(old.expense.pst_applicable));
         if !apply_item_taxes(&mut tx, id, rates, gst, pst).await? {
-            let now = expense_by_id(&mut tx, id).await?;
-            let flags = (gst.unwrap_or(now.gst_applicable), pst.unwrap_or(now.pst_applicable));
-            let tax = taxes::line(amount.unwrap_or(now.amount), flags.0, flags.1, rates)?;
+            let tax = taxes::line(amount.unwrap_or(old.expense.amount), flags.0, flags.1, rates)?;
             store_tax(&mut tx, id, flags, tax).await?;
         }
-        tx.commit().await?;
     }
+    tx.commit().await?;
     ok(detail(&mut *app.db.acquire().await?, id).await?.json())
 }
 

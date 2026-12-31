@@ -1,6 +1,6 @@
-//! Subcategories. As in the TypeScript backend, nothing here filters by the
-//! signed-in user: any user can read and change every subcategory. Known gap,
-//! kept for parity.
+//! Subcategories. Anyone can read them. They have no owner of their own, so changes
+//! follow the parent category: anyone may change those of a shared category (type
+//! predefined or user_id NULL), and only the owner those of a custom one.
 
 use axum::{
     Router,
@@ -101,18 +101,36 @@ fn save_error(e: sqlx::Error) -> ApiError {
     e.into()
 }
 
+fn may_use(c: &categories::Category, user: Uuid) -> bool {
+    c.r#type == "predefined" || c.user_id.is_none_or(|owner| owner == user)
+}
+
+/// Live expenses and live line items using the subcategory.
+async fn uses(db: &PgPool, id: Uuid) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT (SELECT count(*) FROM expenses WHERE subcategory_id = $1 AND deleted_at IS NULL)
+              + (SELECT count(*) FROM expense_items WHERE subcategory_id = $1 AND deleted_at IS NULL)",
+    )
+    .bind(id)
+    .fetch_one(db)
+    .await
+}
+
 async fn with_budget(db: &PgPool, s: &Subcategory, mut out: Map<String, Value>) -> ApiResult<Value> {
     let budget = budgets::active(db, Owner::Subcategory(s.id), Utc::now().date_naive()).await?;
     budgets::display(&mut out, budget.as_ref());
     Ok(Value::Object(out))
 }
 
-async fn create(State(app): State<App>, _: User, Body(mut b): Body) -> ApiResult {
+async fn create(State(app): State<App>, user: User, Body(mut b): Body) -> ApiResult {
     validate(&mut b, &create_dto())?;
     let parent = http::uuid(text(&b, "categoryId").unwrap_or_default())?;
     let Some(category) = categories::find(&app.db, parent).await? else {
         return Err(ApiError::bad_request("Parent category does not exist"));
     };
+    if !may_use(&category, user.id) {
+        return Err(ApiError::forbidden("Not allowed to add to this category"));
+    }
     let sub: Subcategory = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "INSERT INTO subcategories (name, category_id) VALUES ($1, $2) RETURNING {COLUMNS}"
     )))
@@ -163,14 +181,28 @@ async fn find_one(State(app): State<App>, _: User, Path(id): Path<String>) -> Ap
     ok(with_budget(&app.db, &sub, out).await?)
 }
 
-async fn update(State(app): State<App>, _: User, Path(id): Path<String>, Body(mut b): Body) -> ApiResult {
+async fn update(State(app): State<App>, user: User, Path(id): Path<String>, Body(mut b): Body) -> ApiResult {
     validate(&mut b, &update_dto())?;
     let (old, category) = existing(&app.db, &id).await?;
-    let target = uuid_field(&b, "categoryId")?;
-    if let Some(target) = target
-        && categories::find(&app.db, target).await?.is_none()
-    {
-        return Err(ApiError::bad_request("Target category does not exist"));
+    // Same category as now is not a move.
+    let moved = uuid_field(&b, "categoryId")?.filter(|t| *t != old.category_id);
+    if !may_use(&category, user.id) {
+        return Err(ApiError::forbidden("Not allowed to modify this subcategory"));
+    }
+    if let Some(target) = moved {
+        let Some(dest) = categories::find(&app.db, target).await? else {
+            return Err(ApiError::bad_request("Target category does not exist"));
+        };
+        if !may_use(&dest, user.id) {
+            return Err(ApiError::forbidden("Not allowed to move a subcategory into this category"));
+        }
+        // Moving it would leave those expenses and items under the old category.
+        let in_use = uses(&app.db, old.id).await?;
+        if in_use > 0 {
+            return Err(ApiError::bad_request(format!(
+                "This subcategory is used by {in_use} expenses or items, so it cannot be moved to another category."
+            )));
+        }
     }
     let sub: Subcategory = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "UPDATE subcategories SET name = COALESCE($2, name), category_id = COALESCE($3, category_id), updated_at = now()
@@ -178,7 +210,7 @@ async fn update(State(app): State<App>, _: User, Path(id): Path<String>, Body(mu
     )))
     .bind(old.id)
     .bind(text(&b, "name").map(js::trim))
-    .bind(target)
+    .bind(moved)
     .fetch_one(&app.db)
     .await
     .map_err(|e| match e.as_database_error() {
@@ -189,8 +221,12 @@ async fn update(State(app): State<App>, _: User, Path(id): Path<String>, Body(mu
     ok(with_budget(&app.db, &sub, sub.entity()).await?)
 }
 
-async fn remove(State(app): State<App>, _: User, Path(id): Path<String>) -> ApiResult {
-    let id = http::uuid(&id)?;
+async fn remove(State(app): State<App>, user: User, Path(id): Path<String>) -> ApiResult {
+    let (sub, category) = existing(&app.db, &id).await?;
+    if !may_use(&category, user.id) {
+        return Err(ApiError::forbidden("Not allowed to delete this subcategory"));
+    }
+    let id = sub.id;
     // Every live expense needs a subcategory, so one that is in use stays.
     let in_use: i64 =
         sqlx::query_scalar("SELECT count(*) FROM expenses WHERE subcategory_id = $1 AND deleted_at IS NULL")

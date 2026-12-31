@@ -8,6 +8,7 @@ import { useCreateExpense, useUpdateExpense } from '../api/expenseApi';
 import { useExpenseItems } from '../api/expenseItemApi';
 import { useCategories } from '../api/categoryApi';
 import { useTags, useCreateTag } from '../api/tagApi';
+import { useTaxRates } from '../api/taxRateApi';
 import SubcategorySelector from '../../subcategories/components/SubcategorySelector';
 import ExpenseItemForm from './ExpenseItemForm';
 import ExpenseItemList from './ExpenseItemList';
@@ -47,6 +48,7 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
   const previousCategoryIdRef = useRef<string | undefined>(undefined);
   const updateExpense = useUpdateExpense();
   const { data: categories, isLoading: categoriesLoading } = useCategories();
+  const taxRates = useTaxRates();
 
   // Fetch expense items in edit mode to determine if panel should be expanded
   const { data: expenseItemsData } = useExpenseItems(expense?.id || '');
@@ -191,12 +193,12 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
   const gstAmountForDisplay = useServerTaxAmounts
     ? serverGstForDisplay
     : watchedGstApplicable
-      ? subtotalForDisplay * 0.05
+      ? subtotalForDisplay * (taxRates.gstRate / 100)
       : 0;
   const pstAmountForDisplay = useServerTaxAmounts
     ? serverPstForDisplay
     : watchedPstApplicable
-      ? subtotalForDisplay * 0.07
+      ? subtotalForDisplay * (taxRates.pstRate / 100)
       : 0;
   const totalTaxForDisplay = gstAmountForDisplay + pstAmountForDisplay;
   const totalWithTaxForDisplay = useServerTaxAmounts
@@ -370,11 +372,11 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
                     <input
                       type="checkbox"
                       id="gstApplicable"
-                      aria-label="Apply GST (5%)"
+                      aria-label={`Apply GST (${taxRates.gstRate}%)`}
                       {...register('gstApplicable')}
                     />
                     <label htmlFor="gstApplicable">
-                      Apply GST <span className="text-subtle">(5%)</span>
+                      Apply GST <span className="text-subtle">({taxRates.gstRate}%)</span>
                     </label>
                   </div>
                 </div>
@@ -383,11 +385,11 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
                     <input
                       type="checkbox"
                       id="pstApplicable"
-                      aria-label="Apply PST (7%)"
+                      aria-label={`Apply PST (${taxRates.pstRate}%)`}
                       {...register('pstApplicable')}
                     />
                     <label htmlFor="pstApplicable">
-                      Apply PST <span className="text-subtle">(7%)</span>
+                      Apply PST <span className="text-subtle">({taxRates.pstRate}%)</span>
                     </label>
                   </div>
                 </div>
@@ -399,13 +401,13 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
                   <dd>${subtotalForDisplay.toFixed(2)}</dd>
                   {watchedGstApplicable && (
                     <>
-                      <dt>GST (5%):</dt>
+                      <dt>GST ({taxRates.gstRate}%):</dt>
                       <dd>${gstAmountForDisplay.toFixed(2)}</dd>
                     </>
                   )}
                   {watchedPstApplicable && (
                     <>
-                      <dt>PST (7%):</dt>
+                      <dt>PST ({taxRates.pstRate}%):</dt>
                       <dd>${pstAmountForDisplay.toFixed(2)}</dd>
                     </>
                   )}
@@ -481,6 +483,8 @@ export default function ExpenseForm({ expense, onSuccess, onCancel }: ExpenseFor
                   <ExpenseItemsManager
                     expenseId={expense.id}
                     expenseAmount={expense.amount}
+                    expenseGstApplicable={expense.gstApplicable}
+                    expensePstApplicable={expense.pstApplicable}
                     categories={categories || []}
                     defaultCategoryId={selectedCategoryId}
                     defaultSubcategoryId={watch('subcategoryId') || undefined}

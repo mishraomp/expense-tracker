@@ -1,5 +1,5 @@
 # Backup
-One-off backup (in addition to the scheduled cron job). Dumps all three databases, gzips them to `./backups`, uploads to the configured rclone remote, and prunes remote backups older than `BACKUP_RETENTION_DAYS`.
+One-off backup (in addition to the scheduled cron job). Dumps all three databases, gzips them to `./backups` as `backup-YYYY-MM-DD_HHMMSS.sql.gz`, uploads to the configured rclone remote, and prunes remote backups older than `BACKUP_RETENTION_DAYS`.
 `podman compose run --no-deps --rm pg-backup /scripts/backup.sh`
 
 ## Windows Podman Compose Setup
@@ -20,5 +20,5 @@ podman compose config --services
 ```
 
 # Restore
-Requires the target date file to exist under backups.
+`--date=YYYY-MM-DD` restores the newest backup of that day (older `backup-YYYY-MM-DD.sql.gz` files count too). `--date=YYYY-MM-DD_HHMMSS` restores that exact backup. It looks in `./backups` first, then on Google Drive.
 `podman compose run --no-deps --rm pg-backup /scripts/backup.sh --restore --date=2025-11-17 --yes`

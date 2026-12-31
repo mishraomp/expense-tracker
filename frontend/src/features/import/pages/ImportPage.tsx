@@ -2,6 +2,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Text } from '@astryxdesign/core/Text';
 import { InputField } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useState, useEffect } from 'react';
@@ -152,6 +153,10 @@ export function ImportPage() {
               }}
             />
           </HStack>
+          <Text type="supporting">
+            The ZIP does not contain tax, line items, incomes, or budgets that are not active today.
+            To recover everything, restore the database backup.
+          </Text>
         </VStack>
       </Card>
 

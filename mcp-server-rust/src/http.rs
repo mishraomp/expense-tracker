@@ -132,8 +132,6 @@ struct Access {
 impl Access {
     fn new(method: &Method, path: &str, headers: &HeaderMap, peer: Option<SocketAddr>) -> Self {
         let ip = header(headers, "cf-connecting-ip").or_else(|| peer.map(|p| p.ip().to_string()));
-        let all: Map<String, Value> =
-            headers.keys().map(|name| (name.to_string(), json!(header(headers, name.as_str())))).collect();
         let fields = [
             ("method", Some(json!(method.as_str()))),
             ("path", Some(json!(path))),
@@ -143,7 +141,6 @@ impl Access {
             ("cfRay", header(headers, "cf-ray").map(Value::from)),
             ("accessUser", header(headers, "cf-access-authenticated-user-email").map(Value::from)),
             ("userAgent", header(headers, "user-agent").map(Value::from)),
-            ("headers", Some(Value::Object(all))),
         ];
         let fields = fields.into_iter().filter_map(|(key, value)| Some((key.to_string(), value?))).collect();
         Access { start: Instant::now(), fields }

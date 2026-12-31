@@ -1,7 +1,15 @@
 use axum::{body::Body, http::Request};
 use expense_tracker_api::http::OPENAPI;
+use serde_json::json;
 
 use crate::support::{Api, UNKNOWN};
+
+#[tokio::test]
+async fn tax_rates_are_the_system_default_for_a_user_without_their_own() {
+    let api = Api::new().await;
+    let answer = api.get("/tax-rates").await;
+    assert_eq!((answer.status, answer.body), (200, json!({ "gstRate": 5, "pstRate": 7 })));
+}
 
 /// Every operation of the TypeScript backend's OpenAPI document has a route here.
 #[tokio::test]

@@ -105,7 +105,7 @@
   .expenses-table {
     table-layout: fixed;
 
-    // Distribute columns proportionally (9 columns total)
+    // Column widths (8 columns, 100% in total)
     th,
     td {
       padding: 0.35rem 0.4rem;
@@ -118,75 +118,52 @@
 
       &:nth-child(1) {
         // Date
-        width: 14%;
+        width: 13%;
         min-width: 11rem;
       }
+
       &:nth-child(2) {
         // Amount
-        width: 7%;
+        width: 9%;
         min-width: 4.5rem;
       }
+
       &:nth-child(3) {
         // Category
-        width: 9%;
+        width: 12%;
         min-width: 5.5rem;
       }
+
       &:nth-child(4) {
         // Subcategory
-        width: 9%;
+        width: 12%;
         min-width: 5.5rem;
       }
+
       &:nth-child(5) {
         // Description
-        width: 11%;
+        width: 22%;
         min-width: 7rem;
-        max-width: 10rem;
       }
+
       &:nth-child(6) {
-        // Att
-        width: 4%;
-        min-width: 3rem;
-        text-align: center;
-      }
-      &:nth-child(7) {
         // Items
         width: 7%;
         min-width: 4.5rem;
         text-align: center;
       }
-      &:nth-child(8) {
+
+      &:nth-child(7) {
         // Tags
-        width: 12%;
+        width: 17%;
         min-width: 8rem;
       }
-      &:nth-child(9) {
+
+      &:nth-child(8) {
         // Actions
-        width: 7%;
+        width: 8%;
         min-width: 4.5rem;
         text-align: center;
-      }
-    }
-
-    // On medium screens, hide less important columns
-    @media (max-width: 62rem) {
-      th,
-      td {
-        &:nth-child(6) {
-          // Hide Att column
-          display: none;
-        }
-      }
-    }
-
-    // On small screens, hide more columns
-    @media (max-width: 48rem) {
-      th,
-      td {
-        &:nth-child(5),
-        &:nth-child(6) {
-          // Hide Description and Att
-          display: none;
-        }
       }
     }
   }

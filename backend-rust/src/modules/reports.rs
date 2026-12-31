@@ -105,6 +105,9 @@ fn range_params(q: &Map<String, Value>) -> [Option<&str>; 4] {
     ["startDate", "endDate", "categoryId", "subcategoryId"].map(|k| filled(q, k))
 }
 
+/// What an expense counts for in the reports: its amount with GST and PST.
+const EXPENSE_TOTAL: &str = "amount + gst_amount + pst_amount";
+
 const EXPENSE_SCOPE: &str = r#"e.user_id = $1 AND e.deleted_at IS NULL
     AND ($4::text IS NULL OR e.category_id = $4::text::uuid) AND ($5::text IS NULL OR e.subcategory_id = $5::text::uuid)
     AND e.date BETWEEN $2::text::date AND $3::text::date"#;
@@ -123,7 +126,7 @@ async fn spending_over_time(State(app): State<App>, user: User, Query(mut q): Qu
     let kept = kept("e.id", 6);
     let sql = format!(
         "SELECT json_build_object('bucket', bucket::text, 'amount', amount) FROM (
-           SELECT {bucket} AS bucket, COALESCE(SUM(e.amount), 0)::text AS amount
+           SELECT {bucket} AS bucket, COALESCE(SUM(e.amount + e.gst_amount + e.pst_amount), 0)::text AS amount
            FROM expenses e WHERE {EXPENSE_SCOPE} AND {kept} GROUP BY 1) x ORDER BY bucket"
     );
     let excluded = excluded(&q)?;
@@ -138,9 +141,9 @@ async fn spending_by_category(State(app): State<App>, user: User, Query(mut q): 
     let kept_sql = kept("e.id", 6);
     let sql = format!(
         "SELECT json_build_object('categoryId', c.id, 'categoryName', c.name, 'colorCode', c.color_code,
-           'amount', COALESCE(SUM(e.amount), 0)::text)
+           'amount', COALESCE(SUM(e.amount + e.gst_amount + e.pst_amount), 0)::text)
          FROM expenses e JOIN categories c ON c.id = e.category_id WHERE {EXPENSE_SCOPE} AND {kept_sql}
-         GROUP BY c.id, c.name, c.color_code ORDER BY COALESCE(SUM(e.amount), 0) DESC"
+         GROUP BY c.id, c.name, c.color_code ORDER BY COALESCE(SUM(e.amount + e.gst_amount + e.pst_amount), 0) DESC"
     );
     let excluded = excluded(&q)?;
     let mut params = range_params(&q).to_vec();
@@ -150,24 +153,27 @@ async fn spending_by_category(State(app): State<App>, user: User, Query(mut q): 
 
 async fn spending_by_subcategory(State(app): State<App>, user: User, Query(mut q): Query) -> ApiResult {
     validate(&mut q, &range_dto(filtered_scope()))?;
-    // Items with a subcategory count first. An expense counts under its own subcategory
-    // only when none of its items has that subcategory, so nothing is counted twice.
+    // Each live item counts under its own subcategory. The rest of its expense counts under the
+    // expense's subcategory, so the total matches the spending. The filters apply after this split.
     let kept = kept("e.id", 6);
     let sql = format!(
-        "WITH combined AS (
-           SELECT ei.subcategory_id, ei.amount FROM expense_items ei JOIN expenses e ON e.id = ei.expense_id
-           WHERE e.user_id = $1 AND e.deleted_at IS NULL AND ei.deleted_at IS NULL AND ei.subcategory_id IS NOT NULL
-             AND ($4::text IS NULL OR ei.category_id = $4::text::uuid)
-             AND ($5::text IS NULL OR ei.subcategory_id = $5::text::uuid)
-             AND e.date BETWEEN $2::text::date AND $3::text::date AND {kept}
+        "WITH ex AS (
+           SELECT e.id, e.subcategory_id, e.amount + e.gst_amount + e.pst_amount AS total FROM expenses e
+           WHERE e.user_id = $1 AND e.deleted_at IS NULL AND e.date BETWEEN $2::text::date AND $3::text::date AND {kept}),
+         it AS (
+           SELECT ei.expense_id, ei.subcategory_id, ei.amount + ei.gst_amount + ei.pst_amount AS total
+           FROM expense_items ei JOIN ex ON ex.id = ei.expense_id
+           WHERE ei.deleted_at IS NULL AND ei.subcategory_id IS NOT NULL),
+         combined AS (
+           SELECT it.subcategory_id, it.total AS amount FROM it
            UNION ALL
-           SELECT e.subcategory_id, e.amount FROM expenses e
-           WHERE {EXPENSE_SCOPE} AND {kept} AND e.subcategory_id IS NOT NULL
-             AND NOT EXISTS (SELECT 1 FROM expense_items ei WHERE ei.expense_id = e.id AND ei.deleted_at IS NULL
-               AND ei.subcategory_id = e.subcategory_id))
+           SELECT ex.subcategory_id, ex.total - COALESCE(SUM(it.total), 0) FROM ex LEFT JOIN it ON it.expense_id = ex.id
+           WHERE ex.subcategory_id IS NOT NULL GROUP BY ex.id, ex.subcategory_id, ex.total
+           HAVING ex.total - COALESCE(SUM(it.total), 0) <> 0)
          SELECT json_build_object('subcategoryId', s.id, 'subcategoryName', s.name, 'categoryId', c.id,
            'categoryName', c.name, 'colorCode', c.color_code, 'amount', COALESCE(SUM(cs.amount), 0)::text)
          FROM combined cs JOIN subcategories s ON s.id = cs.subcategory_id JOIN categories c ON c.id = s.category_id
+         WHERE ($4::text IS NULL OR s.category_id = $4::text::uuid) AND ($5::text IS NULL OR s.id = $5::text::uuid)
          GROUP BY s.id, s.name, c.id, c.name, c.color_code ORDER BY COALESCE(SUM(cs.amount), 0) DESC"
     );
     let excluded = excluded(&q)?;
@@ -204,7 +210,7 @@ async fn spending_by_category_tags(State(app): State<App>, user: User, Query(mut
     }
     let found: Vec<Json<Value>> = sqlx::query_scalar(
         r#"SELECT json_build_object('id', e.id, 'userId', e.user_id, 'categoryId', e.category_id,
-             'subcategoryId', e.subcategory_id, 'amount', e.amount::text, 'date', e.date::text,
+             'subcategoryId', e.subcategory_id, 'amount', (e.amount + e.gst_amount + e.pst_amount)::text, 'date', e.date::text,
              'description', e.description, 'source', e.source, 'status', e.status, 'merchantName', e.merchant_name,
              'createdAt', to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
              'updatedAt', to_char(e.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
@@ -266,7 +272,7 @@ async fn top_items(State(app): State<App>, user: User, q: Query) -> ApiResult {
     let sql = "SELECT json_build_object('name', name, 'totalAmount', total::text, 'itemCount', items,
           'expenseCount', expenses, 'categoryId', category_id, 'categoryName', category_name, 'colorCode', color_code)
         FROM (
-          SELECT LOWER(TRIM(ei.name)) AS name, COALESCE(SUM(ei.amount), 0) AS total, COUNT(ei.id) AS items,
+          SELECT LOWER(TRIM(ei.name)) AS name, COALESCE(SUM(ei.amount + ei.gst_amount + ei.pst_amount), 0) AS total, COUNT(ei.id) AS items,
             COUNT(DISTINCT ei.expense_id) AS expenses,
             MODE() WITHIN GROUP (ORDER BY COALESCE(ei.category_id, e.category_id)) AS category_id,
             c.name AS category_name, c.color_code
@@ -276,7 +282,7 @@ async fn top_items(State(app): State<App>, user: User, q: Query) -> ApiResult {
             AND ($2::text IS NULL OR e.date >= $2::text::date) AND ($3::text IS NULL OR e.date <= $3::text::date)
             AND ($4::text IS NULL OR COALESCE(ei.category_id, e.category_id) = $4::text::uuid)
           GROUP BY LOWER(TRIM(ei.name)), c.id, c.name, c.color_code
-          ORDER BY COALESCE(SUM(ei.amount), 0) DESC LIMIT $5::text::bigint) x";
+          ORDER BY COALESCE(SUM(ei.amount + ei.gst_amount + ei.pst_amount), 0) DESC LIMIT $5::text::bigint) x";
     let params = [start.as_deref(), end.as_deref(), category.as_deref(), limit.as_deref()];
     ok(rows(&app.db, sql, user.id, &params).await?.into())
 }
@@ -286,7 +292,7 @@ async fn subcategory_items(State(app): State<App>, user: User, Path(id): Path<St
     // BETWEEN with a missing date is NULL, so nothing matches. An empty date is an error.
     let given = |v: Option<String>, name: &str| if q.0.contains_key(name) { Some(v.unwrap_or_default()) } else { None };
     let (start, end) = (given(start, "startDate"), given(end, "endDate"));
-    let sql = "SELECT json_build_object('id', ei.id, 'name', ei.name, 'amount', ei.amount::text,
+    let sql = "SELECT json_build_object('id', ei.id, 'name', ei.name, 'amount', (ei.amount + ei.gst_amount + ei.pst_amount)::text,
           'expenseId', ei.expense_id, 'expenseDate', e.date::text, 'expenseDescription', e.description, 'source', 'item')
         FROM expense_items ei JOIN expenses e ON e.id = ei.expense_id
         WHERE e.user_id = $1 AND e.deleted_at IS NULL AND ei.deleted_at IS NULL AND ei.subcategory_id = $2::text::uuid
@@ -315,7 +321,7 @@ async fn search_items(State(app): State<App>, user: User, q: Query) -> ApiResult
     );
     let total = rows(&app.db, &count, user.id, &params).await?.pop();
     let sql = format!(
-        "SELECT json_build_object('id', ei.id, 'name', ei.name, 'amount', ei.amount::text, 'expenseId', ei.expense_id,
+        "SELECT json_build_object('id', ei.id, 'name', ei.name, 'amount', (ei.amount + ei.gst_amount + ei.pst_amount)::text, 'expenseId', ei.expense_id,
            'expenseDate', e.date::text, 'expenseDescription', e.description,
            'categoryId', COALESCE(ei.category_id, e.category_id), 'categoryName', c.name,
            'subcategoryId', COALESCE(ei.subcategory_id, e.subcategory_id), 'subcategoryName', s.name, 'notes', ei.notes)
@@ -333,10 +339,22 @@ async fn search_items(State(app): State<App>, user: User, q: Query) -> ApiResult
 
 // ---------------------------------------------------------------- budgets
 
+type Budget = (Decimal, chrono::NaiveDate, chrono::NaiveDate);
+
 /// A budget that runs for exactly one calendar year counts for a twelfth per month.
-fn monthly_equivalent((amount, start, end): &(Decimal, chrono::NaiveDate, chrono::NaiveDate)) -> f64 {
+fn monthly_equivalent((amount, start, end): &Budget) -> f64 {
     let amount = js::to_f64(*amount);
     if budgets::derive_period(*start, *end) == Some("annual") { amount / 12.0 } else { amount }
+}
+
+/// The monthly amount for the month that starts on `first`. Subcategory budgets win when any covers the month.
+fn month_budget(first: chrono::NaiveDate, subcategory: &[Budget], category: &[Budget]) -> f64 {
+    let next = first.checked_add_months(chrono::Months::new(1)).unwrap_or(first);
+    // Covers the month: starts by its last day and ends on or after its first day.
+    let covers = |b: &&Budget| b.1 < next && b.2 >= first;
+    let subs: Vec<&Budget> = subcategory.iter().filter(covers).collect();
+    let chosen: Vec<&Budget> = if subs.is_empty() { category.iter().filter(covers).collect() } else { subs };
+    chosen.into_iter().map(monthly_equivalent).fold(0.0, |a, b| a + b)
 }
 
 async fn budget_vs_actual(State(app): State<App>, user: User, Query(mut q): Query) -> ApiResult {
@@ -344,8 +362,8 @@ async fn budget_vs_actual(State(app): State<App>, user: User, Query(mut q): Quer
     let (start, end) =
         (date(filled(&q, "startDate").unwrap_or_default())?, date(filled(&q, "endDate").unwrap_or_default())?);
     let (category, subcategory) = (uuid_field(&q, "categoryId")?, uuid_field(&q, "subcategoryId")?);
-    // Subcategory budgets win over category budgets, as in `budgets::effective`.
-    let mut found: Vec<(Decimal, chrono::NaiveDate, chrono::NaiveDate)> = sqlx::query_as(
+    // Both lists are fetched once; each month then picks its own budgets below.
+    let subcategory_budgets: Vec<Budget> = sqlx::query_as(
         "SELECT b.amount, b.start_date, b.end_date FROM budgets b
          JOIN subcategories s ON s.id = b.subcategory_id JOIN categories c ON c.id = s.category_id
          WHERE b.start_date <= $2 AND b.end_date >= $1
@@ -360,34 +378,35 @@ async fn budget_vs_actual(State(app): State<App>, user: User, Query(mut q): Quer
     .bind(user.id)
     .fetch_all(&app.db)
     .await?;
-    if found.is_empty() {
-        found = sqlx::query_as(
-            "SELECT b.amount, b.start_date, b.end_date FROM budgets b JOIN categories c ON c.id = b.category_id
-             WHERE b.start_date <= $2 AND b.end_date >= $1
-               AND CASE WHEN $3::uuid IS NOT NULL THEN c.id = $3 ELSE c.user_id = $4 OR c.user_id IS NULL END",
-        )
-        .bind(start)
-        .bind(end)
-        .bind(category)
-        .bind(user.id)
-        .fetch_all(&app.db)
-        .await?;
-    }
-    let monthly = js::num_str(found.iter().map(monthly_equivalent).fold(0.0, |a, b| a + b));
+    let category_budgets: Vec<Budget> = sqlx::query_as(
+        "SELECT b.amount, b.start_date, b.end_date FROM budgets b JOIN categories c ON c.id = b.category_id
+         WHERE b.start_date <= $2 AND b.end_date >= $1
+           AND CASE WHEN $3::uuid IS NOT NULL THEN c.id = $3 ELSE c.user_id = $4 OR c.user_id IS NULL END",
+    )
+    .bind(start)
+    .bind(end)
+    .bind(category)
+    .bind(user.id)
+    .fetch_all(&app.db)
+    .await?;
     let sql = "WITH RECURSIVE months AS (
           SELECT DATE_TRUNC('month', $2::text::date)::date AS m_start
           UNION ALL
           SELECT (m_start + INTERVAL '1 month')::date FROM months WHERE m_start < DATE_TRUNC('month', $3::text::date)::date)
-        SELECT json_build_object('bucket', m.m_start::text, 'budgetAmount', $6::text, 'actualAmount', (
-          SELECT COALESCE(SUM(e.amount), 0)::text FROM expenses e
+        SELECT json_build_object('bucket', m.m_start::text, 'actualAmount', (
+          SELECT COALESCE(SUM(e.amount + e.gst_amount + e.pst_amount), 0)::text FROM expenses e
           WHERE e.user_id = $1 AND e.deleted_at IS NULL
             AND ($4::text IS NULL OR e.category_id = $4::text::uuid)
             AND ($5::text IS NULL OR e.subcategory_id = $5::text::uuid)
             AND DATE_TRUNC('month', e.date::timestamp)::date = m.m_start))
         FROM months m ORDER BY m.m_start";
-    let mut params = range_params(&q).to_vec();
-    params.push(Some(&monthly));
-    ok(rows(&app.db, sql, user.id, &params).await?.into())
+    let mut points = rows(&app.db, sql, user.id, &range_params(&q)).await?;
+    for point in &mut points {
+        let first = point["bucket"].as_str().and_then(|b| chrono::NaiveDate::parse_from_str(b, "%Y-%m-%d").ok());
+        let budget = first.map_or(0.0, |first| month_budget(first, &subcategory_budgets, &category_budgets));
+        point["budgetAmount"] = Value::String(js::num_str(budget));
+    }
+    ok(points.into())
 }
 
 /// The columns that both budget report views share, in response order.
@@ -403,7 +422,7 @@ fn without_tags(view: &str, owner: &str, n: u8) -> String {
     format!(
         "{view} v0
          CROSS JOIN LATERAL (
-           SELECT v0.total_spent - COALESCE(SUM(e.amount), 0) AS spent FROM expenses e
+           SELECT v0.total_spent - COALESCE(SUM(e.amount + e.gst_amount + e.pst_amount), 0) AS spent FROM expenses e
            WHERE e.{owner} = v0.{owner} AND e.user_id = $1 AND e.deleted_at IS NULL AND e.status = 'confirmed'
              AND e.date >= v0.period_start AND (v0.period_end IS NULL OR e.date <= v0.period_end)
              AND NOT {}) x
@@ -474,7 +493,7 @@ async fn total_budget(State(app): State<App>, user: User, q: Query) -> ApiResult
 }
 
 async fn budgeted_expenses(State(app): State<App>, user: User, q: Query) -> ApiResult {
-    let sql = "SELECT to_json(COALESCE(SUM(e.amount), 0)::text) FROM expenses e
+    let sql = "SELECT to_json(COALESCE(SUM(e.amount + e.gst_amount + e.pst_amount), 0)::text) FROM expenses e
         WHERE e.user_id = $1 AND e.deleted_at IS NULL AND e.date >= $2::text::date AND e.date <= $3::text::date
           AND EXISTS (SELECT 1 FROM budgets b WHERE (b.category_id = e.category_id OR b.subcategory_id = e.subcategory_id)
             AND b.start_date <= $3::text::date AND b.end_date >= $2::text::date)";
@@ -502,18 +521,19 @@ async fn income_vs_expense(State(app): State<App>, user: User, Query(mut q): Que
     let excluded = excluded(&q)?;
     let expense_params = [params[0], params[1], excluded.as_deref()];
     let kept_expense = kept("expenses.id", 4);
-    let sum = |table: &str| {
+    // Incomes have no tax. An expense counts with its GST and PST.
+    let sum = |table: &str, amount: &str| {
         format!(
-            "SELECT to_json(COALESCE(SUM(amount), 0)::text) FROM {table} WHERE user_id = $1 AND deleted_at IS NULL AND {range}"
+            "SELECT to_json(COALESCE(SUM({amount}), 0)::text) FROM {table} WHERE user_id = $1 AND deleted_at IS NULL AND {range}"
         )
     };
-    let income = rows(&app.db, &sum("incomes"), user.id, &params).await?.first().map_or(0.0, number);
-    let sql = format!("{} AND {kept_expense}", sum("expenses"));
+    let income = rows(&app.db, &sum("incomes", "amount"), user.id, &params).await?.first().map_or(0.0, number);
+    let sql = format!("{} AND {kept_expense}", sum("expenses", EXPENSE_TOTAL));
     let expenses = rows(&app.db, &sql, user.id, &expense_params).await?.first().map_or(0.0, number);
     // The months follow the range, but each month counts in full.
-    let by_month = |table: &str, more: &str| {
+    let by_month = |table: &str, amount: &str, more: &str| {
         format!(
-            "(SELECT DATE_TRUNC('month', date)::date AS month, SUM(amount) AS amount FROM {table}
+            "(SELECT DATE_TRUNC('month', date)::date AS month, SUM({amount}) AS amount FROM {table}
                   WHERE user_id = $1 AND deleted_at IS NULL{more} GROUP BY 1)"
         )
     };
@@ -524,8 +544,8 @@ async fn income_vs_expense(State(app): State<App>, user: User, Query(mut q): Que
                  UNION SELECT date FROM expenses WHERE user_id = $1 AND deleted_at IS NULL AND {kept_expense}) dates
                WHERE {range}) m
          LEFT JOIN {} i ON m.month = i.month LEFT JOIN {} e ON m.month = e.month ORDER BY m.month DESC",
-        by_month("incomes", ""),
-        by_month("expenses", &format!(" AND {kept_expense}"))
+        by_month("incomes", "amount", ""),
+        by_month("expenses", EXPENSE_TOTAL, &format!(" AND {kept_expense}"))
     );
     let months: Vec<Value> = rows(&app.db, &sql, user.id, &expense_params)
         .await?
@@ -546,13 +566,13 @@ async fn income_vs_expense(State(app): State<App>, user: User, Query(mut q): Que
     let sql = format!(
         "SELECT json_build_object('month', TO_CHAR(DATE_TRUNC('month', e.date), 'YYYY-MM'), 'subcategoryId', s.id,
           'subcategoryName', s.name, 'categoryId', c.id, 'categoryName', c.name, 'colorCode', c.color_code,
-          'amount', COALESCE(SUM(e.amount), 0)::text)
+          'amount', COALESCE(SUM(e.amount + e.gst_amount + e.pst_amount), 0)::text)
         FROM expenses e JOIN subcategories s ON s.id = e.subcategory_id JOIN categories c ON c.id = s.category_id
         WHERE e.user_id = $1 AND e.deleted_at IS NULL
           AND ($2::text IS NULL OR e.date >= $2::text::date) AND ($3::text IS NULL OR e.date <= $3::text::date)
           AND {kept_alias}
         GROUP BY DATE_TRUNC('month', e.date), s.id, s.name, c.id, c.name, c.color_code
-        ORDER BY DATE_TRUNC('month', e.date) DESC, COALESCE(SUM(e.amount), 0) DESC"
+        ORDER BY DATE_TRUNC('month', e.date) DESC, COALESCE(SUM(e.amount + e.gst_amount + e.pst_amount), 0) DESC"
     );
     let mut by_subcategory = rows(&app.db, &sql, user.id, &expense_params).await?;
     for row in &mut by_subcategory {

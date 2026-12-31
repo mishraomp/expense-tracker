@@ -236,7 +236,7 @@ async fn openapi_tools_match_the_typescript_ones() {
     let api = MockServer::start().await;
     let tools = openapi_tools(&api, &fixture(include_str!("../../backend-rust/openapi.json")));
     let expected = fixture(include_str!("fixtures/openapi-tools.json"));
-    assert_eq!(tools.len(), 49);
+    assert_eq!(tools.len(), 50);
     assert_eq!(tools.definitions().to_string(), expected.to_string());
 }
 

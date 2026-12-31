@@ -22,6 +22,9 @@ vi.mock('../../../src/features/expenses/api/subcategoryApi', () => ({
 vi.mock('../../../src/features/expenses/api/expenseItemApi', () => ({
   useExpenseItems: () => ({ data: undefined }),
 }));
+vi.mock('../../../src/features/expenses/api/taxRateApi', () => ({
+  useTaxRates: () => ({ gstRate: 5, pstRate: 7 }),
+}));
 vi.mock('../../../src/features/expenses/api/tagApi', () => ({
   useTags: () => ({ data: [{ id: 't1', name: 'Costco' }], isLoading: false }),
   useCreateTag: () => ({ mutateAsync: vi.fn(), isPending: false }),

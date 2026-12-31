@@ -38,7 +38,8 @@ pub fn router(app: App) -> Router {
         .merge(modules::incomes::routes())
         .merge(modules::reports::routes())
         .merge(modules::import::routes())
-        .merge(modules::export::routes());
+        .merge(modules::export::routes())
+        .merge(modules::taxes::routes());
     Router::new()
         .nest("/api/v1", api)
         .route("/api/docs-json", get(|| async { axum::Json(&*http::OPENAPI) }))

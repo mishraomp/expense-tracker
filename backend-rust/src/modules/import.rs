@@ -10,7 +10,7 @@ use axum::{
     routing::{get, post},
 };
 use calamine::{Data, DataRef, HeaderRow, Reader, Xlsx, XlsxError};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -57,23 +57,13 @@ fn zip_file(name: &str) -> Result<(), ApiError> {
     }
 }
 
-/// Reads the uploaded file and keeps a copy in the upload folder, as the TypeScript backend does.
-async fn receive(
-    app: &App,
-    req: Request,
-    megabytes: usize,
-    accept: fn(&str) -> Result<(), ApiError>,
-) -> ApiResult<UploadedFile> {
+/// Reads the uploaded file. It is kept in memory only.
+async fn receive(req: Request, megabytes: usize, accept: fn(&str) -> Result<(), ApiError>) -> ApiResult<UploadedFile> {
     let max_bytes = megabytes << 20;
     // One more megabyte leaves room for the part headers.
     let rules = UploadRules { field: "file", max_files: 1, max_bytes, max_total: max_bytes + (1 << 20), accept };
     let mut upload = read_upload(req, rules).await?;
-    let file = upload.files.pop().ok_or_else(|| ApiError::bad_request("No file uploaded"))?;
-    let suffix = rand::random_range(0..=1_000_000_000u32);
-    let name = format!("file-{}-{suffix}{}", js::now().timestamp_millis(), extname(&file.name));
-    tokio::fs::create_dir_all(&app.cfg.upload_dir).await.map_err(ApiError::internal)?;
-    tokio::fs::write(app.cfg.upload_dir.join(name), &file.data).await.map_err(ApiError::internal)?;
-    Ok(file)
+    upload.files.pop().ok_or_else(|| ApiError::bad_request("No file uploaded"))
 }
 
 #[derive(sqlx::FromRow)]
@@ -146,7 +136,7 @@ async fn mark_failed(db: &PgPool, session: Uuid, total: usize) -> Result<(), sql
 }
 
 async fn upload(State(app): State<App>, user: User, req: Request) -> ApiResult {
-    let file = receive(&app, req, 10, table_file).await?;
+    let file = receive(req, 10, table_file).await?;
     let kind = if extname(&file.name).eq_ignore_ascii_case(".csv") { "csv" } else { "xlsx" };
     let session = create_session(&app.db, user.id, &file.name, kind).await?;
     let table = tokio::task::spawn_blocking(move || match kind {
@@ -304,8 +294,62 @@ pub fn split_tags(text: &str) -> Vec<&str> {
     text.split(';').map(js::trim).filter(|t| !t.is_empty()).collect()
 }
 
-/// MM/DD/YYYY, YYYY-MM-DD, or anything else that JavaScript accepts as a date.
+/// The amount of a cell, or NaN unless the whole text is a number: `parseFloat` would read `1,234.56` as 1.
+fn amount_of(text: &str) -> f64 {
+    let text = js::trim(text);
+    let plain = text.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'+' | b'-' | b'e' | b'E'));
+    if plain && text.parse::<f64>().is_ok() { js::parse_float(text) } else { f64::NAN }
+}
+
+fn month_of(word: &str) -> Option<u32> {
+    let key = word.get(..3)?.to_ascii_lowercase();
+    ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+        .iter()
+        .position(|m| *m == key)
+        .map(|i| i as u32 + 1)
+}
+
+/// Whether the date part of a text names a day that exists. `js::ymd` rolls `2026-02-30` over into March,
+/// so the numeric and month-name forms are checked here. Other forms are left to `js::parse_date`.
+fn day_exists(date: &str) -> bool {
+    // Extended years such as `+002026-…` are not checked.
+    if date.starts_with(['+', '-']) {
+        return true;
+    }
+    let words: Vec<&str> = date.split(['/', '-', ' ', ',', '.']).filter(|w| !w.is_empty()).collect();
+    let numbers: Vec<&str> = words.iter().copied().filter(|w| w.bytes().all(|b| b.is_ascii_digit())).collect();
+    let month = words.iter().find_map(|w| month_of(w).filter(|_| w.bytes().all(|b| b.is_ascii_alphabetic())));
+    let num = |s: &str| s.parse::<u32>().ok();
+    // Two-digit years map as `js::full_year` does.
+    let year = |s: &str| {
+        let n = num(s)?;
+        Some(match s.len() {
+            1 | 2 if n < 50 => 2000 + n,
+            1 | 2 => 1900 + n,
+            _ => n,
+        })
+    };
+    let exists = |y: Option<u32>, m: Option<u32>, d: Option<u32>| match (y, m, d) {
+        (Some(y), Some(m), Some(d)) => i32::try_from(y).ok().and_then(|y| NaiveDate::from_ymd_opt(y, m, d)).is_some(),
+        _ => false,
+    };
+    match (month, numbers.as_slice()) {
+        (Some(m), [d, y]) if d.len() <= 2 => exists(year(y), Some(m), num(d)),
+        (None, [y, m, d]) if y.len() >= 3 => exists(num(y), num(m), num(d)),
+        (None, [m, d, y]) => exists(year(y), num(m), num(d)),
+        (None, [y, _]) if y.len() >= 3 => true,
+        (None, [m, d]) => exists(Some(2001), num(m), num(d)),
+        _ => true,
+    }
+}
+
+/// MM/DD/YYYY, YYYY-MM-DD, or anything else that JavaScript accepts as a date. A day that does not exist is refused.
 pub fn row_date(text: &str) -> Option<DateTime<Utc>> {
+    // The date part ends where the time starts, as in `js::parse_legacy`.
+    let end = text.find(':').map_or(text.len(), |c| text[..c].rfind([' ', 'T']).unwrap_or(0));
+    if !day_exists(&text[..end]) {
+        return None;
+    }
     let numbers = |sep: char, widths: [std::ops::RangeInclusive<usize>; 3]| -> Option<[i64; 3]> {
         let parts: Vec<&str> = text.split(sep).collect();
         let [a, b, c] = parts[..] else { return None };
@@ -333,7 +377,7 @@ async fn check_row(
     cell: impl Fn(&str) -> String,
 ) -> Result<Result<NewExpense, Vec<String>>, ApiError> {
     let mut errors = Vec::new();
-    let amount = js::parse_float(&cell("amount"));
+    let amount = amount_of(&cell("amount"));
     // The value that the database would store. A number that is not a `Decimal` is too large for it.
     let stored = js::decimal_from_f64(amount).map(js::round2);
     if amount.is_nan() || amount <= 0.0 || stored.is_some_and(|d| d.is_zero()) {
@@ -518,7 +562,7 @@ impl Summary {
 }
 
 async fn import_full(State(app): State<App>, user: User, req: Request) -> ApiResult {
-    let file = receive(&app, req, 50, zip_file).await?;
+    let file = receive(req, 50, zip_file).await?;
     let summary = import_archive(&app.db, user.id, &file.data).await?;
     Ok(reply(StatusCode::ACCEPTED, &summary.json()))
 }
@@ -719,7 +763,7 @@ async fn import_expenses(
     let mut new = Vec::new();
     for i in 0..t.rows.len() {
         let cell = |name: &str| js::trim(t.get(i, name)).to_owned();
-        let amount = js::parse_float(t.get(i, "amount"));
+        let amount = amount_of(t.get(i, "amount"));
         let Some(date) = row_date(t.get(i, "date")).filter(|_| !amount.is_nan() && amount != 0.0) else { continue };
         let Some(category) = categories.get(&cell("category").to_lowercase()) else { continue };
         let description = cell("description");
@@ -811,10 +855,43 @@ mod tests {
         let day = |s: &str| row_date(s).map(|d| d.date_naive().to_string());
         assert_eq!(day("1/2/2026").as_deref(), Some("2026-01-02"));
         assert_eq!(day("2026-1-2").as_deref(), Some("2026-01-02"));
-        assert_eq!(day("2026-02-31").as_deref(), Some("2026-03-03"));
         assert_eq!(day("March 5 2026").as_deref(), Some("2026-03-05"));
+        assert_eq!(day("2024-02-29").as_deref(), Some("2024-02-29"));
+        assert_eq!(day("12/31/2026 10:30").as_deref(), Some("2026-12-31"));
         assert_eq!(day("nope"), None);
         assert_eq!(day(""), None);
+    }
+
+    #[test]
+    fn days_that_do_not_exist_are_refused() {
+        let day = |s: &str| row_date(s).map(|d| d.date_naive().to_string());
+        for text in [
+            "2026-02-31",
+            "2025-02-30",
+            "2025-02-29",
+            "2026-02-30T10:00",
+            "2026-02-30 10:00:00",
+            "25/12/2025",
+            "13/1/2026",
+            "2/30/2026",
+            "Feb 30, 2026",
+            "30 Feb 2026",
+            "2026/02/30",
+            "26/1/2",
+        ] {
+            assert_eq!(day(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn amounts_must_be_wholly_numbers() {
+        assert_eq!(amount_of(" 12.5 "), 12.5);
+        assert_eq!(amount_of("1e3"), 1000.0);
+        assert_eq!(amount_of("5."), 5.0);
+        assert!(amount_of("1,234.56").is_nan());
+        assert!(amount_of("12abc").is_nan());
+        assert!(amount_of("1.2.3").is_nan());
+        assert!(amount_of("").is_nan());
     }
 
     #[test]

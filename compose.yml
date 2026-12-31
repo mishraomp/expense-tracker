@@ -52,7 +52,7 @@ services:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - postgres19_data:/var/lib/postgresql
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
@@ -98,7 +98,7 @@ services:
     environment:
       # production makes the API serve the frontend
       NODE_ENV: production
-      PORT: ${API_PORT:-3000}
+      PORT: 3000
       POSTGRES_HOST: postgres
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
@@ -132,7 +132,7 @@ services:
       EXPENSE_API_BASE_URL: http://api:3000/api/v1
       MCP_HTTP_HOST: 0.0.0.0
     ports:
-      - "3400:3400"
+      - "127.0.0.1:3400:3400"
     depends_on:
       - api
   pg-backup: # for backup on demand and restoration IT IS NEEDED

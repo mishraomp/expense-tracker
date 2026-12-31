@@ -573,10 +573,6 @@ export default function ExpensesTable({
       <th>
         <span className="text-subtle">—</span>
       </th>
-      {/* Att column: no filter */}
-      <th>
-        <span className="text-subtle">—</span>
-      </th>
       {/* Items column: Item name filter */}
       <th>
         <input
@@ -952,7 +948,7 @@ export default function ExpensesTable({
               <tbody>
                 {!data || data.data.length === 0 ? (
                   <tr>
-                    <td colSpan={9}>
+                    <td colSpan={8}>
                       <EmptyState
                         isCompact
                         headingLevel={3}

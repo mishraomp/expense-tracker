@@ -1,10 +1,26 @@
 //! GST and PST calculation (`tax-calculation.service.ts`). Taxes are added on top of the amount.
 
+use axum::{Router, extract::State, routing::get};
 use rust_decimal::Decimal;
+use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::{error::ApiError, js::round2};
+use crate::{
+    App,
+    auth::User,
+    error::{ApiError, ApiResult, ok},
+    js::{self, round2},
+};
+
+pub fn routes() -> Router<App> {
+    Router::new().route("/tax-rates", get(find))
+}
+
+async fn find(State(app): State<App>, user: User) -> ApiResult {
+    let rates = rates_for_user(&app.db, user.id).await?;
+    ok(json!({ "gstRate": js::dec_num(rates.gst_rate), "pstRate": js::dec_num(rates.pst_rate) }))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct Rates {

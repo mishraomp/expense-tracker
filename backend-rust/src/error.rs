@@ -52,6 +52,9 @@ impl ApiError {
 
 impl From<sqlx::Error> for ApiError {
     fn from(e: sqlx::Error) -> Self {
+        if e.as_database_error().and_then(|d| d.constraint()) == Some("idx_expenses_user_date_amount_desc_unique") {
+            return Self::conflict("An expense with the same date, amount and description already exists");
+        }
         Self::Internal(e.to_string())
     }
 }

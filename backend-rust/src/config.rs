@@ -9,7 +9,6 @@ pub struct Config {
     pub port: u16,
     pub production: bool,
     pub frontend_path: PathBuf,
-    pub upload_dir: PathBuf,
     /// Limits the session cookie to HTTPS. Set this when the app is not on localhost.
     pub cookie_secure: bool,
     pub bypass_secret: Option<String>,
@@ -32,7 +31,6 @@ impl Config {
             port: port.parse().map_err(|_| format!("PORT is not a port number: {port}"))?,
             production: env::var("NODE_ENV").is_ok_and(|v| v == "production"),
             frontend_path: var_or("FRONTEND_PATH", "dist/public").into(),
-            upload_dir: "./uploads".into(),
             cookie_secure: env::var("COOKIE_SECURE").is_ok_and(|v| v == "true"),
             bypass_secret: var("MCP_LOCAL_BYPASS_SECRET"),
             bypass_email: var("MCP_LOCAL_BYPASS_USER_EMAIL"),

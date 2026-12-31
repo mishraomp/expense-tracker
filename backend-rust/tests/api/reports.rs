@@ -15,10 +15,10 @@ fn row<'a>(list: &'a Value, key: &str, id: &str) -> &'a Value {
     found.unwrap_or_else(|| panic!("no row with {key} {id} in {list}"))
 }
 
-/// The sum that PostgreSQL gets for the same filter.
+/// The sum that PostgreSQL gets for the same filter. Spending includes GST and PST.
 async fn spent(api: &Api, filter: &str) -> f64 {
     let sql = format!(
-        "SELECT coalesce(sum(amount), 0) FROM expenses
+        "SELECT coalesce(sum(amount + gst_amount + pst_amount), 0) FROM expenses
          WHERE deleted_at IS NULL AND user_id = '{ALICE}' AND date BETWEEN '2026-12-01' AND '2026-12-31' AND {filter}"
     );
     api.value(&sql).await.parse().unwrap()
@@ -26,6 +26,11 @@ async fn spent(api: &Api, filter: &str) -> f64 {
 
 fn number(v: &Value) -> f64 {
     v.as_f64().unwrap_or_else(|| v.as_str().unwrap().parse().unwrap())
+}
+
+/// Compares money in cents, so float rounding cannot fail a test.
+fn cents(amount: f64) -> i64 {
+    (amount * 100.0).round() as i64
 }
 
 #[tokio::test]
@@ -169,4 +174,60 @@ async fn reports_leave_out_excluded_tags() {
     // A report that does not apply the filter must refuse it, not ignore it.
     assert_eq!(api.get(&format!("/reports/budget-vs-actual?{exclude}")).await.status, 400);
     assert_eq!(api.get("/reports/budgets/categories?excludeTagIds=nope").await.status, 400);
+}
+
+#[tokio::test]
+async fn subcategory_report_counts_each_item_under_its_own_subcategory() {
+    let api = Api::new().await;
+    // Expense 25 is Groceries and totals 334.35. Its Shovel item (112 with tax) is in Repairs.
+    // Its Milk item (11.03) is in Groceries, the same as the expense, so it stays there.
+    let body = report(&api, &format!("spending-by-subcategory?{DECEMBER}")).await;
+    let groceries = spent(&api, &format!("subcategory_id = '{GROCERIES}'")).await;
+    let repairs = spent(&api, &format!("subcategory_id = '{REPAIRS}'")).await;
+    assert_eq!(cents(number(&row(&body, "subcategoryId", GROCERIES)["amount"])), cents(groceries - 112.0), "{body}");
+    assert_eq!(cents(number(&row(&body, "subcategoryId", REPAIRS)["amount"])), cents(repairs + 112.0), "{body}");
+    // Splitting moves money between subcategories but never adds or drops any.
+    let total: i64 = body.as_array().unwrap().iter().map(|r| cents(number(&r["amount"]))).sum();
+    assert_eq!(total, cents(spent(&api, "subcategory_id IS NOT NULL").await), "{body}");
+}
+
+#[tokio::test]
+async fn budget_vs_actual_adds_only_the_budgets_that_cover_each_month() {
+    let api = Api::new().await;
+    api.sql("DELETE FROM budgets").await;
+    api.sql(&format!(
+        "INSERT INTO budgets (amount, start_date, end_date, category_id) VALUES
+         (100, '2026-11-01', '2026-11-30', '{FOOD}'), (300, '2026-12-01', '2026-12-31', '{FOOD}')"
+    ))
+    .await;
+    let body =
+        report(&api, &format!("budget-vs-actual?startDate=2026-11-01&endDate=2026-12-31&categoryId={FOOD}")).await;
+    let points = body.as_array().unwrap();
+    assert_eq!(points.len(), 2, "{body}");
+    assert_eq!(points[0]["bucket"], "2026-11-01");
+    assert_eq!(number(&points[0]["budgetAmount"]), 100.0, "{body}");
+    assert_eq!(number(&points[1]["budgetAmount"]), 300.0, "{body}");
+}
+
+#[tokio::test]
+async fn taxed_expense_counts_its_tax_in_category_and_budget_reports() {
+    let api = Api::new().await;
+    let food_before = report(&api, &format!("spending-by-category?{DECEMBER}")).await;
+    let food_before = number(&row(&food_before, "categoryId", FOOD)["amount"]);
+    // Expense 25 is Food in December. Its GST and PST go on top of its amount of 334.35.
+    api.sql(&format!("UPDATE expenses SET gst_amount = 5, pst_amount = 7 WHERE id = '{}'", expense(25))).await;
+    let sql = format!("SELECT amount + gst_amount + pst_amount FROM expenses WHERE id = '{}'", expense(25));
+    assert_eq!(api.value(&sql).await, "346.35");
+
+    let body = report(&api, &format!("spending-by-category?{DECEMBER}")).await;
+    let food_after = number(&row(&body, "categoryId", FOOD)["amount"]);
+    assert_eq!(cents(food_after), cents(food_before + 12.0), "{body}");
+
+    api.sql("DELETE FROM budgets").await;
+    api.sql(&format!(
+        "INSERT INTO budgets (amount, start_date, end_date, category_id) VALUES (1000, '2026-12-01', '2026-12-31', '{FOOD}')"
+    ))
+    .await;
+    let body = report(&api, &format!("budgets/categories?{DECEMBER}&categoryId={FOOD}")).await;
+    assert_eq!(cents(number(&row(&body, "category_id", FOOD)["total_spent"])), cents(food_after), "{body}");
 }

@@ -2,6 +2,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { useForm } from 'react-hook-form';
 import type { CreateExpenseItemInput } from '../types/expense-item.types';
 import type { Category } from '../types/expense.types';
+import { useTaxRates } from '../api/taxRateApi';
 import SubcategorySelector from '../../subcategories/components/SubcategorySelector';
 import { useEffect, useRef } from 'react';
 
@@ -20,6 +21,9 @@ interface ExpenseItemFormProps {
   expenseAmount?: number;
   /** Current total of existing items */
   currentItemsTotal?: number;
+  /** Tax boxes to start with: the expense's own, so that its first item keeps its tax */
+  defaultGstApplicable?: boolean;
+  defaultPstApplicable?: boolean;
 }
 
 /**
@@ -34,6 +38,8 @@ export default function ExpenseItemForm({
   defaultSubcategoryId,
   expenseAmount,
   currentItemsTotal = 0,
+  defaultGstApplicable = false,
+  defaultPstApplicable = false,
 }: ExpenseItemFormProps) {
   const {
     register,
@@ -48,9 +54,12 @@ export default function ExpenseItemForm({
     defaultValues: {
       categoryId: defaultCategoryId,
       subcategoryId: defaultSubcategoryId,
+      gstApplicable: defaultGstApplicable,
+      pstApplicable: defaultPstApplicable,
     },
   });
 
+  const taxRates = useTaxRates();
   const selectedCategoryId = watch('categoryId');
   const itemAmount = watch('amount');
   const previousCategoryIdRef = useRef<string | undefined>(undefined);
@@ -226,7 +235,7 @@ export default function ExpenseItemForm({
         <div className="field">
           <span className="field__label">Tax</span>
           <div className="checks">
-            <div className="check" title="GST 5%">
+            <div className="check" title={`GST ${taxRates.gstRate}%`}>
               <input
                 type="checkbox"
                 id="itemGstApplicable"
@@ -235,7 +244,7 @@ export default function ExpenseItemForm({
               />
               <label htmlFor="itemGstApplicable">GST</label>
             </div>
-            <div className="check" title="PST 7%">
+            <div className="check" title={`PST ${taxRates.pstRate}%`}>
               <input
                 type="checkbox"
                 id="itemPstApplicable"

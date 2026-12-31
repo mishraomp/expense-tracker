@@ -35,6 +35,15 @@ async fn create() {
 }
 
 #[tokio::test]
+async fn names_are_matched_without_wildcards() {
+    let api = Api::new().await;
+    // With ILIKE, "Cost_o" and "Co%" would both count as duplicates of "Costco".
+    assert_eq!(api.post("/tags", json!({ "name": "Cost_o" })).await.status, 201);
+    assert_eq!(api.post("/tags", json!({ "name": "Co%" })).await.status, 201);
+    assert_eq!(api.post("/tags", json!({ "name": "costco" })).await.status, 409);
+}
+
+#[tokio::test]
 async fn update() {
     let api = Api::new().await;
     let path = format!("/tags/{COSTCO}");

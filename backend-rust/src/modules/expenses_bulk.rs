@@ -189,7 +189,8 @@ pub async fn create(State(app): State<App>, user: User, Body(mut b): Body) -> Ap
     for (i, row) in rows.iter().enumerate() {
         let at = js::parse_date(&field_of(i, "date")).ok_or_else(|| ApiError::internal("Invalid time value"))?;
         dates.push(at);
-        amounts.push(decimal(row.get("amount").and_then(Value::as_f64).unwrap_or(f64::NAN))?);
+        // Rounded as the column stores it, so that the duplicate check agrees with the unique index.
+        amounts.push(js::round2(decimal(row.get("amount").and_then(Value::as_f64).unwrap_or(f64::NAN))?));
     }
     let known: Vec<(Decimal, chrono::NaiveDate, Option<String>)> = sqlx::query_as(
         "SELECT amount, date, description FROM expenses
@@ -200,14 +201,11 @@ pub async fn create(State(app): State<App>, user: User, Body(mut b): Body) -> Ap
     .bind(&amounts)
     .fetch_all(&app.db)
     .await?;
-    let key = |amount: &str, at: String, description: &str| format!("{amount}_{at}_{description}");
-    let known: HashSet<String> = known
-        .iter()
-        .map(|(a, d, t)| {
-            let t = t.as_deref().filter(|t| !t.is_empty()).unwrap_or("null");
-            key(&js::dec_str(*a), js::iso(js::midnight(*d)), t)
-        })
-        .collect();
+    // Descriptions match without case, as the unique index on lower(description) does.
+    let key = |amount: Decimal, day: chrono::NaiveDate, description: &str| {
+        format!("{}_{day}_{}", amount.normalize(), description.to_lowercase())
+    };
+    let mut known: HashSet<String> = known.iter().map(|(a, d, t)| key(*a, *d, t.as_deref().unwrap_or(""))).collect();
 
     let mut new = Vec::new();
     let mut duplicates = Vec::new();
@@ -241,8 +239,8 @@ pub async fn create(State(app): State<App>, user: User, Body(mut b): Body) -> Ap
             }
         }
         let description = field_of(i, "description");
-        let amount = js::num_str(row.get("amount").and_then(Value::as_f64).unwrap_or(f64::NAN));
-        if known.contains(&key(&amount, js::iso(dates[i]), &description)) {
+        // A repeat of a row earlier in this batch is a duplicate too, or the unique index fails the whole insert.
+        if !known.insert(key(amounts[i], dates[i].date_naive(), &description)) {
             duplicates.push(json!({
                 "index": i,
                 "expense": row,

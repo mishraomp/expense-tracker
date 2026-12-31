@@ -21,7 +21,7 @@ COPY . ./
 RUN --mount=type=cache,id=expense-tracker-api-registry,target=/usr/local/cargo/registry \
     --mount=type=cache,id=expense-tracker-api-target,target=/app/target,sharing=locked \
     find src -type f -exec touch {} + && \
-    cargo build --release --locked && cp target/release/expense-tracker-api /expense-tracker-api && mkdir -p /uploads
+    cargo build --release --locked && cp target/release/expense-tracker-api /expense-tracker-api
 
 # Deploy using minimal Distroless image
 FROM gcr.io/distroless/cc-debian13:nonroot
@@ -34,7 +34,6 @@ WORKDIR /app
 COPY --from=build /expense-tracker-api /app/expense-tracker-api
 # The frontend, served by the same program when NODE_ENV is production
 COPY --from=static /app/dist ./dist/public
-COPY --from=build --chown=nonroot:nonroot /uploads ./uploads
 
 # Boilerplate, not used in OpenShift/Kubernetes
 EXPOSE 3000

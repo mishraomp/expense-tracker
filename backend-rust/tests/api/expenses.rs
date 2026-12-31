@@ -189,3 +189,181 @@ async fn an_amount_too_large_to_tax_gets_an_answer() {
     let huge = with(full(), json!({ "amount": 7e28, "gstApplicable": true }));
     assert_eq!(api.post("/expenses", huge).await.status, 500);
 }
+
+#[tokio::test]
+async fn a_repeated_expense_is_a_conflict() {
+    let api = Api::new().await;
+    assert_eq!(api.post("/expenses", full()).await.status, 201);
+    let again = api.post("/expenses", with(full(), json!({ "description": "milk" }))).await;
+    assert_eq!(again.status, 409, "{}", again.body);
+    assert!(again.message().contains("already exists"), "{}", again.body);
+}
+
+#[tokio::test]
+async fn bulk_create_reports_repeats_and_saves_the_rest() {
+    let api = Api::new().await;
+    let rows = json!({ "expenses": [
+        bulk_row(json!({ "description": "Repeat" })),
+        bulk_row(json!({ "description": "REPEAT" })),
+        bulk_row(json!({ "amount": 6, "description": "Other" })),
+    ] });
+    let body = api.post("/expenses/bulk", rows).await.body;
+    assert_eq!(body["summary"], json!({ "total": 3, "created": 2, "duplicates": 1, "failed": 0 }), "{body}");
+    let again = api.post("/expenses/bulk", json!({ "expenses": [bulk_row(json!({ "description": "repeat" }))] })).await;
+    assert_eq!(
+        again.body["summary"],
+        json!({ "total": 1, "created": 0, "duplicates": 1, "failed": 0 }),
+        "{}",
+        again.body
+    );
+}
+
+#[tokio::test]
+async fn monthly_repeats_clamp_to_the_end_of_the_month() {
+    let api = Api::new().await;
+    let dates =
+        recurring(&api, json!({ "date": "2026-01-31", "recurrenceFrequency": "monthly", "numberOfRecurrences": 3 }))
+            .await;
+    assert_eq!(dates, "2026-01-31 2026-02-28 2026-03-31");
+}
+
+#[tokio::test]
+async fn recurring_expenses_store_tax_on_every_repeat() {
+    let api = Api::new().await;
+    let dates =
+        recurring(&api, json!({ "recurrenceFrequency": "monthly", "numberOfRecurrences": 3, "gstApplicable": true }))
+            .await;
+    assert_eq!(dates, "2026-01-01 2026-02-01 2026-03-01");
+    let gst = api
+        .value("SELECT string_agg(gst_amount::text, ' ' ORDER BY date) FROM expenses WHERE description = 'Rent'")
+        .await;
+    assert_eq!(gst, "0.50 0.50 0.50");
+}
+
+#[tokio::test]
+async fn recurring_expenses_refuse_line_items() {
+    let api = Api::new().await;
+    let base = with(
+        full(),
+        json!({
+            "recurring": true, "recurrenceFrequency": "monthly", "numberOfRecurrences": 2,
+            "description": "Rent", "items": [{ "name": "Part", "amount": 1 }],
+        }),
+    );
+    let answer = api.post("/expenses", base).await;
+    assert_eq!(answer.status, 400, "{}", answer.body);
+    assert!(answer.message().contains("Line items are not supported on recurring expenses"), "{}", answer.body);
+}
+
+#[tokio::test]
+async fn totals_include_tax() {
+    let api = Api::new().await;
+    let taxed = with(full(), json!({ "amount": 10, "gstApplicable": true, "date": "2027-03-01" }));
+    assert_eq!(api.post("/expenses", taxed).await.status, 201);
+    let totals = api.get("/expenses/totals?startDate=2027-03-01&endDate=2027-03-01").await.body;
+    assert_eq!(totals["total"].to_string().trim_matches('"'), "10.5", "{totals}");
+}
+
+// -------------------------------------------------- tax on line items
+
+fn taxed_expense(amount: u32, items: Value) -> Value {
+    json!({
+        "amount": amount, "categoryId": FOOD, "subcategoryId": GROCERIES, "date": "2027-03-01",
+        "description": "Mixed", "tagIds": [COSTCO], "items": items,
+    })
+}
+
+/// The stored GST and PST amounts of an expense, as text.
+async fn tax_of(api: &Api, id: &str) -> String {
+    api.value(&format!("SELECT gst_amount || ' ' || pst_amount FROM expenses WHERE id = '{id}'")).await
+}
+
+#[tokio::test]
+async fn a_description_edit_keeps_mixed_item_taxes() {
+    let api = Api::new().await;
+    let items = json!([
+        { "name": "Taxed", "amount": 50, "gstApplicable": true },
+        { "name": "Plain", "amount": 50, "gstApplicable": false },
+    ]);
+    let made = api.post("/expenses", taxed_expense(100, items)).await;
+    assert_eq!(made.status, 201, "{}", made.body);
+    let id = made.body["id"].as_str().unwrap().to_owned();
+    assert_eq!(tax_of(&api, &id).await, "2.50 0.00");
+    // The edit form sends the stored boxes and amount back unchanged.
+    let edit = json!({
+        "description": "Mixed fixed", "categoryId": FOOD, "subcategoryId": GROCERIES, "tagIds": [COSTCO],
+        "amount": 100, "gstApplicable": true, "pstApplicable": false,
+    });
+    assert_eq!(api.put(&format!("/expenses/{id}"), edit).await.status, 200);
+    assert_eq!(tax_of(&api, &id).await, "2.50 0.00");
+}
+
+#[tokio::test]
+async fn adding_editing_and_deleting_items_retaxes_the_expense() {
+    let api = Api::new().await;
+    let items = json!([
+        { "name": "Taxed", "amount": 50, "gstApplicable": true },
+        { "name": "Plain", "amount": 50, "gstApplicable": false },
+    ]);
+    let made = api.post("/expenses", taxed_expense(200, items)).await;
+    let id = made.body["id"].as_str().unwrap().to_owned();
+    assert_eq!(tax_of(&api, &id).await, "2.50 0.00");
+
+    let added = api
+        .post(
+            &format!("/expenses/{id}/items"),
+            json!({ "name": "Added", "amount": 10, "gstApplicable": true, "pstApplicable": true }),
+        )
+        .await;
+    assert_eq!(added.status, 201, "{}", added.body);
+    let added_id = added.body["id"].as_str().unwrap().to_owned();
+    assert_eq!(tax_of(&api, &id).await, "3.00 0.70");
+
+    let untax = json!({ "gstApplicable": false, "pstApplicable": false });
+    assert_eq!(api.put(&format!("/expenses/{id}/items/{added_id}"), untax).await.status, 200);
+    assert_eq!(tax_of(&api, &id).await, "2.50 0.00");
+
+    let taxed_id =
+        api.value(&format!("SELECT id::text FROM expense_items WHERE expense_id = '{id}' AND name = 'Taxed'")).await;
+    assert!(api.delete(&format!("/expenses/{id}/items/{taxed_id}")).await.status < 300);
+    assert_eq!(tax_of(&api, &id).await, "0.00 0.00");
+}
+
+#[tokio::test]
+async fn deleting_the_last_item_zeroes_the_tax() {
+    let api = Api::new().await;
+    let items = json!([{ "name": "Only", "amount": 50, "gstApplicable": true, "pstApplicable": true }]);
+    let made = api.post("/expenses", taxed_expense(200, items)).await;
+    let id = made.body["id"].as_str().unwrap().to_owned();
+    assert_eq!(tax_of(&api, &id).await, "2.50 3.50");
+    let item_id = api.value(&format!("SELECT id::text FROM expense_items WHERE expense_id = '{id}'")).await;
+    assert!(api.delete(&format!("/expenses/{id}/items/{item_id}")).await.status < 300);
+    assert_eq!(tax_of(&api, &id).await, "0.00 0.00");
+    let flags = api
+        .value(&format!("SELECT gst_applicable::text || ' ' || pst_applicable::text FROM expenses WHERE id = '{id}'"))
+        .await;
+    assert_eq!(flags, "false false");
+}
+
+#[tokio::test]
+async fn removing_no_items_keeps_the_tax_of_the_expense() {
+    let api = Api::new().await;
+    let made = api.post("/expenses", taxed_expense(200, json!([]))).await;
+    let id = made.body["id"].as_str().unwrap().to_owned();
+    api.sql(&format!("UPDATE expenses SET gst_applicable = true, gst_amount = 10 WHERE id = '{id}'")).await;
+    assert!(api.delete(&format!("/expenses/{id}/items")).await.status < 300);
+    assert_eq!(tax_of(&api, &id).await, "10.00 0.00");
+}
+
+#[tokio::test]
+async fn bulk_create_matches_repeats_the_way_the_index_does() {
+    let api = Api::new().await;
+    let rows = json!({ "expenses": [
+        bulk_row(json!({ "date": "2026-12-01", "description": "Time of day" })),
+        bulk_row(json!({ "date": "2026-12-01T10:00:00Z", "description": "Time of day" })),
+        bulk_row(json!({ "amount": 7.001, "description": "Past the cents" })),
+        bulk_row(json!({ "amount": 7.002, "description": "Past the cents" })),
+    ] });
+    let body = api.post("/expenses/bulk", rows).await.body;
+    assert_eq!(body["summary"], json!({ "total": 4, "created": 2, "duplicates": 2, "failed": 0 }), "{body}");
+}

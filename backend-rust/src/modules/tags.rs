@@ -63,11 +63,11 @@ async fn owned(db: &PgPool, user: Uuid, id: &str) -> Result<Tag, ApiError> {
         .ok_or_else(|| ApiError::not_found(format!("Tag with ID {id} not found")))
 }
 
-/// ILIKE without escaping, so `%` and `_` in a name act as wildcards. The Prisma
-/// `equals` filter with `mode: 'insensitive'` does the same.
+/// Case-insensitive equality, so `%` and `_` in a name are literal.
 async fn name_taken(db: &PgPool, user: Uuid, name: &str, except: Option<Uuid>) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM tags WHERE user_id = $1 AND name ILIKE $2 AND ($3::uuid IS NULL OR id <> $3))",
+        "SELECT EXISTS (SELECT 1 FROM tags WHERE user_id = $1 AND lower(name) = lower($2::text)
+           AND ($3::uuid IS NULL OR id <> $3))",
     )
     .bind(user)
     .bind(name)

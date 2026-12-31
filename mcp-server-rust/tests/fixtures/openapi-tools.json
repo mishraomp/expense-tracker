@@ -1723,6 +1723,16 @@
   }
  },
  {
+  "name": "taxes_find_rates",
+  "title": "Get the tax rates",
+  "description": "Returns the GST and PST rates, as percentages, used to tax expenses for the caller: the caller's own rates, else the system default, else 5 and 7.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {}
+  }
+ },
+ {
   "name": "tags_find_all",
   "title": "List tags",
   "description": "Lists all of the caller's tags.",

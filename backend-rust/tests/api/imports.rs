@@ -213,6 +213,34 @@ async fn an_amount_the_database_cannot_hold_fails_only_its_own_row() {
 }
 
 #[tokio::test]
+async fn an_amount_with_a_separator_or_a_day_that_does_not_exist_fails_its_row() {
+    let api = Api::new().await;
+    let row = |date: &str, amount: &str, text: &str| format!("{date},{amount},food & dining,groceries,{text},costco\n");
+    let rows = [
+        row("2026-01-02", "\"1,234.56\"", "Separator"),
+        row("25/12/2025", "5", "Month"),
+        row("2025-02-30", "5", "Day"),
+        row("01/02/2026", "5", "Good"),
+    ]
+    .concat();
+    let session = run(&api, &format!("{EXPENSES}{rows}")).await;
+    assert_eq!(
+        (&session["status"], &session["successfulRows"], &session["failedRows"]),
+        (&json!("completed"), &json!(1), &json!(3)),
+        "{session}"
+    );
+    assert_eq!(
+        session["errorDetails"],
+        json!([
+            { "row": 2, "errors": ["Amount must be a positive number"] },
+            { "row": 3, "errors": ["Invalid date format (expected MM/DD/YYYY or YYYY-MM-DD)"] },
+            { "row": 4, "errors": ["Invalid date format (expected MM/DD/YYYY or YYYY-MM-DD)"] },
+        ])
+    );
+    assert_eq!(api.value("SELECT count(*) FROM expenses WHERE description = 'Separator'").await, "0");
+}
+
+#[tokio::test]
 async fn an_import_that_breaks_is_marked_as_failed() {
     let api = Api::new().await;
     // PostgreSQL refuses text with a NUL character.
