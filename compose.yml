@@ -156,7 +156,8 @@ services:
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS}
     volumes:
       - ./backups:/backup
-      - ./docker/postgres/backup/rclone.conf:/secrets/rclone.conf:ro
+      # the folder, not the file: rclone renames the file to save a refreshed token
+      - ./docker/postgres/backup:/secrets
     depends_on:
       postgres:
         condition: service_healthy

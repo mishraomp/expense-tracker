@@ -136,7 +136,7 @@ The `pg-backup` service backs up the **entire Postgres cluster** (one `pg_dumpal
    ```powershell
    docker build -f docker/postgres/backup/Dockerfile -t expense-tracker-pg-backup:latest docker/postgres/backup
    ```
-2. Configure Google Drive access — create `docker/postgres/backup/rclone.conf` **before** ever running `docker compose run --rm pg-backup` (Docker/Podman otherwise creates an empty directory at that path instead of erroring). If you already have a working rclone remote from another project, just copy that file here — no need to repeat the browser OAuth flow. Otherwise, configure one fresh:
+2. Configure Google Drive access — create `docker/postgres/backup/rclone.conf`. The container mounts that folder read-write, so `rclone` can save refreshed tokens. If you already have a working rclone remote from another project, just copy that file here — no need to repeat the browser OAuth flow. Otherwise, configure one fresh:
    ```powershell
    rclone config --config docker\postgres\backup\rclone.conf config
    ```
