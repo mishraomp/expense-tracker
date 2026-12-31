@@ -40,7 +40,9 @@ hex = "0.4"
 [lints.clippy]
 all = "warn"
 
+# Fast rebuilds over the smallest binary: a source change recompiles only what it touches.
 [profile.release]
-lto = "fat"
-codegen-units = 1
+lto = "off"
+codegen-units = 16
+incremental = true
 strip = true

@@ -16,7 +16,12 @@ FROM rust:1.101-slim-trixie AS build
 # Copy, build release binary; see .dockerignore for exclusions
 WORKDIR /app
 COPY . ./
-RUN cargo build --release --locked && cp target/release/expense-tracker-api /expense-tracker-api && mkdir -p /uploads
+# The cache mounts keep crates and compiled dependencies between builds. touch makes cargo
+# rebuild this crate even if a copied file is older than the cached build.
+RUN --mount=type=cache,id=expense-tracker-api-registry,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=expense-tracker-api-target,target=/app/target,sharing=locked \
+    find src -type f -exec touch {} + && \
+    cargo build --release --locked && cp target/release/expense-tracker-api /expense-tracker-api && mkdir -p /uploads
 
 # Deploy using minimal Distroless image
 FROM gcr.io/distroless/cc-debian13:nonroot

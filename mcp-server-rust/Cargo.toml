@@ -22,7 +22,9 @@ wiremock = "0.6.5"
 [lints.clippy]
 all = "warn"
 
+# Fast rebuilds over the smallest binary: a source change recompiles only what it touches.
 [profile.release]
-lto = "thin"
-codegen-units = 1
+lto = "off"
+codegen-units = 16
+incremental = true
 strip = true
