@@ -18,7 +18,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx}\""
   },
   "dependencies": {
-    "@astryxdesign/core": "0.7.36",
+    "@astryxdesign/core": "0.7.37",
     "@astryxdesign/theme-matcha": "0.7.36",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.66.1",
