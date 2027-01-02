@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.36",
-    "@astryxdesign/theme-matcha": "0.7.36",
+    "@astryxdesign/theme-matcha": "0.7.37",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.66.1",
     "@stylexjs/stylex": "0.19.2",
